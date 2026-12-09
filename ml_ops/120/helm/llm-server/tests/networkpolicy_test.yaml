@@ -1,0 +1,26 @@
+suite: networkpolicy
+templates:
+  - templates/networkpolicy.yaml
+tests:
+  - it: allowedIpRanges が空なら NetworkPolicy を作らない
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: allowedIpRanges の CIDR だけを port 8080 で許可する
+    set:
+      allowedIpRanges:
+        - 203.0.113.10/32
+        - 10.244.0.0/16
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - ipBlock:
+                cidr: 203.0.113.10/32
+            - ipBlock:
+                cidr: 10.244.0.0/16
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8080

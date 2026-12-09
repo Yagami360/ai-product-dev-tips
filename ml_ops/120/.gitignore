@@ -1,0 +1,5 @@
+/.env
+/tools/.work/
+/app/.venv/
+/app/.mypy_cache/
+/app/.pytest_cache/

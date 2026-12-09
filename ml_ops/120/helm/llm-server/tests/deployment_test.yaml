@@ -1,0 +1,48 @@
+suite: deployment
+templates:
+  - templates/deployment.yaml
+set:
+  jwtSecret: 0123456789abcdef0123456789abcdef
+tests:
+  - it: Deployment を 1 つ作る（runtimeClassName は指定しない = runc）
+    asserts:
+      - isKind:
+          of: Deployment
+      - notExists:
+          path: spec.template.spec.runtimeClassName
+  - it: 非 root・capability なし・特権昇格なしで動かす
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+  - it: JWT の署名鍵を Secret から渡す
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef
+          value:
+            name: RELEASE-NAME-jwt
+            key: JWT_SECRET
+  - it: existingSecret を指定するとその Secret を参照する
+    set:
+      existingSecret: my-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name
+          value: my-secret
+  - it: liveness は /health、readiness は /readyz を見る
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz

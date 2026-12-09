@@ -879,6 +879,8 @@ AIプロダクト開発のための Tips 集。<br>
         - [Google ADK を使用してA2A 対応 AI Agent を作成する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/48)
     - Vertex AI Agent Builder
         - Vertex AI Agent Builder を使用してノーコードで簡単な AI Agent を作成する
+    - Agent Substrate
+        - [[In-progress]【Agent Substrate】Agent Substrate + gVisor で AI Agent の pod の cold start からの起動時間を高速化する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/ml_ops/120)
 
 - LangChain
     - [LangChain の概要](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/1)

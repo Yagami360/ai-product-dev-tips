@@ -1,0 +1,13 @@
+# Agent Substrate 同梱の PostgreSQL 用のディスク（500Gi 固定）を Hyperdisk Balanced にする StorageClass
+# 既定の standard-rwo（Balanced PD）はリージョンの SSD クォータ（新しいプロジェクトでは 500GB）を超え、
+# 標準ディスク（pd-standard）は C3 のノードに接続できないため
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: hyperdisk-balanced
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: hyperdisk-balanced
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+allowVolumeExpansion: true

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: llm-server
+description: 起動時に LLM を読み込む FastAPI サーバーを、通常の Deployment（Agent Substrate との比較用）としてデプロイする
+type: application
+version: 0.1.0
+appVersion: "v1"

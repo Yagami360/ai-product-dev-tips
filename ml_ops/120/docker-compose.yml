@@ -1,0 +1,19 @@
+# AI Agent の API をローカルで起動する（make deploy-local / make cleanup-local）
+services:
+  llm-agent:
+    build: app
+    image: llm-agent:local
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?make setup で .env を作成してください}
+    ports:
+      - "127.0.0.1:8080:8080"  # ローカルからのみ接続できるようにする
+    user: "10001"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 60

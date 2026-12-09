@@ -1,0 +1,51 @@
+[project]
+name = "llm-server"
+version = "0.1.0"
+description = "ローカル LLM とツールを使う AI Agent の FastAPI サーバー（起動時間の計測用）"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi~=0.166",
+    "uvicorn~=0.56",
+    "pyjwt~=2.15",           # API の認証（JWT）
+    "langchain-core~=1.9",   # AI Agent のメッセージ・ツール定義
+    "langgraph~=1.3",        # AI Agent のグラフ（モデル → ツール → モデル）と会話履歴の保持
+    "torch~=2.15",           # CPU 版（下の tool.uv.sources）
+    "transformers~=5.27",
+    "huggingface-hub~=2.6",  # Dockerfile でモデルの重みを取得
+]
+
+[project.optional-dependencies]
+dev = [
+    "flake8~=7.5",
+    "mypy~=2.4",
+    "black~=26.12",
+    "isort~=9.0",
+    "pytest~=9.2",
+    "httpx~=0.29",  # FastAPI の TestClient
+]
+
+[tool.black]
+line-length = 150
+
+[tool.isort]
+profile = "black"
+line_length = 150
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.mypy]
+ignore_missing_imports = true
+
+[tool.uv]
+package = false
+
+# PyTorch は CPU 版を使う
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,0 +1,27 @@
+# Actor を載せるウォームな Worker Pod の群れ（K8s の CRD）
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ate-demo-llm
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: llm
+  namespace: ate-demo-llm
+  labels:
+    workload: llm
+spec:
+  replicas: 2
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+  - name: gvisor
+  template:
+    # Worker 1 つあたりの容量。Actor 1 つが Worker 1 つを占有する
+    resources:
+      limits:
+        cpu: "2"
+        memory: 3Gi
+      requests:
+        cpu: 500m
+        memory: 3Gi

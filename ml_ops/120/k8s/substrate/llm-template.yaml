@@ -1,0 +1,25 @@
+# ActorTemplate（K8s の外、Substrate API のリソース）。image と JWT_SECRET の値は deploy_api_gke.sh が .env から埋め込む
+metadata:
+  atespace: ate-demo-llm
+  name: llm
+workerSelector:
+  matchLabels:
+    workload: llm
+containers:
+- name: llm-server
+  image: ${IMAGE}
+  command: ["/app/.venv/bin/uvicorn", "server:app", "--app-dir", "/app", "--host", "0.0.0.0", "--port", "8080"]
+  env:
+  # ActorTemplate の env は値を直接書く形式のみ（Secret を参照できない）。deploy_api_gke.sh が .env の値を埋め込む
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+  wakeupProbe:  # 200 を返したら初期化完了とみなし Golden Snapshot を取る
+    httpGet:
+      path: /readyz
+      port: 8080
+resources:
+  limits:
+    cpuMillicores: 2000
+    memoryBytes: 2147483648  # 2Gi（Worker 1 つの容量 3Gi 以下にする）
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY  # プロセスのメモリまで保存する

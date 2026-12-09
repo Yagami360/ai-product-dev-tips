@@ -1,0 +1,22 @@
+image:
+  repository: llm-server
+  tag: v1
+  pullPolicy: IfNotPresent
+
+# 計測時に 0 → 1 に増やして起動時間を測る
+replicas: 1
+
+# JWT（HS256）の署名鍵。必須（32 文字以上）。--set jwtSecret=... か、既存 Secret の名前を existingSecret に指定する
+jwtSecret: ""
+existingSecret: ""
+
+# k8s レベルの IP アドレス制限: Pod への受信を許可する CIDR。空なら NetworkPolicy を作らない
+allowedIpRanges: []
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 3Gi
+  limits:
+    cpu: "2"
+    memory: 3Gi
