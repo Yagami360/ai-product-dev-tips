@@ -1,4 +1,4 @@
-"""埋め込みによる Progressive disclosure、生成 LLM、Jev のスキル選択を日本語 150 件で比較する。
+"""埋め込みによる Progressive disclosure、生成 LLM、Jev のスキル選択を日本語データで比較する。
 
 --agent を付けると、TypeSafe のクックブックと同じく、Gemini のエージェントが読み込んだスキルで
 Jev の提案なし・あり・正解を与えた場合を比べる。"""
@@ -11,49 +11,63 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from run import CATALOG, decide, post_json, request_answers, select_skill, suggest
+from run import DATA_DIRS, decide, load_catalog, post_json, request_answers, select_skill, suggest
 
 EMBED_MODEL = "gemini-embedding-2"
 LLM_MODEL = "gemini-3.5-flash"
 TOP_K = 5
+MAX_ENUM = 30
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 ROOT = Path(__file__).parent
-CASES_PATH = ROOT / "data" / "cases.jsonl"
-RAW_PATH = ROOT / "results" / "raw.jsonl"
-AGENT_PATH = ROOT / "results" / "agent_{logic}.jsonl"
+RESULT_DIRS = {"easy": ROOT / "results", "hard": ROOT / "results" / "hard"}
+# use_dataset() で設定する
+CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, ROSTER, TOOLS = {}, None, None, None, "", []
 
-# クックブックの Hermes のロスターを、業務 SaaS のサポート向けに置き換えたもの
-ROSTER = (
-    "あなたは業務 SaaS のサポートエージェント。\n"
-    "以下のスキルのいずれかが依頼に関係しうる場合は、回答する前に必ず skill_view(name) で読み込み、"
-    "その手順に従う。\n<available_skills>\n"
-    + "\n".join(f"{skill_id}: {skill['summary']}" for skill_id, skill in CATALOG.items())
-    + "\n</available_skills>\nどのスキルもタスクに関係しない場合に限り、スキルを読み込まずに進める。"
-)
-TOOLS = [
-    {
-        "functionDeclarations": [
-            {
-                "name": "skill_view",
-                "description": "スキルの手順書を読み込む。",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"name": {"type": "string", "description": "スキル名"}},
-                    "required": ["name"],
-                },
-            },
-            {
-                "name": "web_search",
-                "description": "Web を検索する。",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"query": {"type": "string"}},
-                    "required": ["query"],
-                },
-            },
-        ]
+
+def tool(name, description, properties, required=()):
+    return {
+        "name": name,
+        "description": description,
+        "parameters": {"type": "object", "properties": properties, "required": list(required)},
     }
+
+
+SKILL_VIEW = tool("skill_view", "スキルの手順書を読み込む。", {"name": {"type": "string", "description": "スキル名"}}, ["name"])
+WEB_SEARCH = tool("web_search", "Web を検索する。", {"query": {"type": "string"}}, ["query"])
+# hard では、クックブックの terminal・read_file に相当する、スキルを読まずに対応できるツールも渡す
+HARD_TOOLS = [
+    tool("search_help_center", "ヘルプセンターの記事を検索する。", {"query": {"type": "string"}}, ["query"]),
+    tool("get_account_info", "問い合わせ者の契約・アカウント情報を取得する。", {}),
+    tool("create_support_ticket", "担当者に引き継ぐサポートチケットを作成する。", {"summary": {"type": "string"}}, ["summary"]),
 ]
+
+
+def build_roster(catalog):
+    """クックブックの Hermes のロスターを、業務 SaaS のサポート向けに置き換えたもの。カテゴリがあれば階層化する。"""
+    if any("category" in skill for skill in catalog.values()):
+        groups = {}
+        for skill_id, skill in catalog.items():
+            groups.setdefault(skill["category"], []).append(f"  - {skill_id}: {skill['summary']}")
+        index = "\n".join(f"{category}:\n" + "\n".join(lines) for category, lines in groups.items())
+    else:
+        index = "\n".join(f"{skill_id}: {skill['summary']}" for skill_id, skill in catalog.items())
+    return (
+        "あなたは業務 SaaS のサポートエージェント。\n"
+        "以下のスキルのいずれかが依頼に関係しうる場合は、回答する前に必ず skill_view(name) で読み込み、"
+        f"その手順に従う。\n<available_skills>\n{index}\n</available_skills>\n"
+        "どのスキルもタスクに関係しない場合に限り、スキルを読み込まずに進める。"
+    )
+
+
+def use_dataset(dataset):
+    global CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, ROSTER, TOOLS
+    CATALOG = load_catalog(dataset)
+    CASES_PATH = DATA_DIRS[dataset] / "cases.jsonl"
+    RAW_PATH = RESULT_DIRS[dataset] / "raw.jsonl"
+    AGENT_PATH = RESULT_DIRS[dataset] / "agent_{logic}.jsonl"
+    ROSTER = build_roster(CATALOG)
+    declarations = [SKILL_VIEW, WEB_SEARCH] + (HARD_TOOLS if dataset == "hard" else [])
+    TOOLS = [{"functionDeclarations": declarations}]
 
 
 def skill_text(skill_id):
@@ -85,6 +99,10 @@ def embed(api_key, texts, task_type):
 
 def llm_choose(api_key, message, candidates):
     """候補の説明だけを見せ、読み込むガイドを 1 件選ばせる。該当なしは None。"""
+    # Gemini の構造化出力は enum の値が多すぎると HTTP 400 になるため、候補が多いときは文字列で受け取る
+    skill_schema = {"type": "string"}
+    if len(candidates) <= MAX_ENUM:
+        skill_schema["enum"] = [*candidates, "none"]
     guides = "\n".join(f"- {skill_id}: {skill_text(skill_id)}" for skill_id in candidates)
     prompt = (
         "ユーザーの依頼に答えるために読み込むガイドを 1 つ選ぶ。"
@@ -102,7 +120,7 @@ def llm_choose(api_key, message, candidates):
                 "responseMimeType": "application/json",
                 "responseJsonSchema": {
                     "type": "object",
-                    "properties": {"skill": {"type": "string", "enum": [*candidates, "none"]}},
+                    "properties": {"skill": skill_schema},
                     "required": ["skill"],
                 },
             },
@@ -110,8 +128,7 @@ def llm_choose(api_key, message, candidates):
     )
     parts = data["candidates"][0]["content"]["parts"]
     skill = json.loads(next(p["text"] for p in parts if "text" in p and not p.get("thought")))["skill"]
-    if skill != "none" and skill not in candidates:
-        raise ValueError("候補にないスキルです")
+    # 候補にない名前はそのまま返し、評価では不正解として数える
     return None if skill == "none" else skill
 
 
@@ -177,7 +194,7 @@ def collect_agent(logic, workers):
     with ThreadPoolExecutor(workers) as pool:
         rows = list(pool.map(run, cases))
     path = Path(str(AGENT_PATH).format(logic=logic))
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
     return rows
 
@@ -266,7 +283,7 @@ def collect(workers):
 
     with ThreadPoolExecutor(workers) as pool:
         rows = list(pool.map(lambda case: run_case(case, gemini_key, skill_vectors, query), cases))
-    RAW_PATH.parent.mkdir(exist_ok=True)
+    RAW_PATH.parent.mkdir(parents=True, exist_ok=True)
     RAW_PATH.write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
     )
@@ -346,7 +363,14 @@ def main():
         default=os.getenv("SKILL_LOGIC") or "two_stage",
         help="--agent で使う Jev の方式",
     )
+    parser.add_argument(
+        "--dataset",
+        choices=tuple(DATA_DIRS),
+        default=os.getenv("SKILL_DATASET") or "easy",
+        help="easy: 30 スキル・150 件、hard: 100 スキル・200 件（クックブック相当の難易度）",
+    )
     args = parser.parse_args()
+    use_dataset(args.dataset)
 
     if args.agent:
         path = Path(str(AGENT_PATH).format(logic=args.logic))

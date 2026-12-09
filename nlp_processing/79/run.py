@@ -10,7 +10,12 @@ from urllib.request import Request, urlopen
 
 MODEL = "jev-1.14.0"
 SAMPLE_MESSAGE = "先月の請求書の内訳を確認したい"
-CATALOG = json.loads((Path(__file__).parent / "data" / "skills.json").read_text(encoding="utf-8"))
+# easy: 30 スキル・150 件（難易度低）、hard: 100 スキル・200 件（クックブック相当の難易度）
+DATA_DIRS = {"easy": Path(__file__).parent / "data", "hard": Path(__file__).parent / "data" / "hard"}
+
+
+def load_catalog(dataset):
+    return json.loads((DATA_DIRS[dataset] / "skills.json").read_text(encoding="utf-8"))
 
 
 def threshold(value):
@@ -198,6 +203,12 @@ def main():
         default=os.getenv("SKILL_LOGIC") or "two_stage",
         help="two_stage: Choice ＋ Noul の 2 段方式、cookbook: TypeSafe のクックブック方式",
     )
+    parser.add_argument(
+        "--dataset",
+        choices=tuple(DATA_DIRS),
+        default=os.getenv("SKILL_DATASET") or "easy",
+        help="easy: 30 スキル、hard: 100 スキル",
+    )
     parser.add_argument("--min-fit", type=threshold, default=os.getenv("JEV_MIN_FIT", "0.70"))
     parser.add_argument("--min-gap", type=threshold, default=os.getenv("JEV_MIN_GAP", "0.15"))
     args = parser.parse_args()
@@ -211,7 +222,8 @@ def main():
         return request_answers(base_url, api_key, state, questions)
 
     try:
-        result = suggest(args.logic, args.message, CATALOG, query, args.min_fit, args.min_gap)
+        catalog = load_catalog(args.dataset)
+        result = suggest(args.logic, args.message, catalog, query, args.min_fit, args.min_gap)
     except HTTPError as error:
         raise SystemExit(f"Jev API: HTTP {error.code}") from None
     except (URLError, TimeoutError):

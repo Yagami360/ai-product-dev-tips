@@ -2,6 +2,8 @@ export DECISION_MESSAGE := $(value MESSAGE)
 unexport MESSAGE
 export SKILL_LOGIC := $(value LOGIC)
 unexport LOGIC
+export SKILL_DATASET := $(value DATASET)
+unexport DATASET
 
 .PHONY: help setup install run evaluate evaluate-agent
 
