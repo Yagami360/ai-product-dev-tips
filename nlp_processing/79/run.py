@@ -3,31 +3,14 @@
 import argparse
 import json
 import os
+import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 MODEL = "jev-1.14.0"
 SAMPLE_MESSAGE = "先月の請求書の内訳を確認したい"
-CATALOG = {
-    "billing_guide": {
-        "summary": "請求書や支払い明細の確認",
-        "details": "請求額の内訳、支払い履歴、明細の読み方を知りたい場合に使う。",
-    },
-    "troubleshooting_guide": {
-        "summary": "画面や機能の不具合の調査",
-        "details": "画面が表示されない、エラーが出る、既存の機能が使えない場合に使う。",
-    },
-    "usage_report_guide": {
-        "summary": "利用状況の集計とレポートの作成",
-        "details": "利用状況を期間ごとに集計、比較、出力する手順を知りたい場合に使う。",
-    },
-}
-CASES = (
-    (SAMPLE_MESSAGE, "billing_guide"),
-    ("レポート作成画面が開かない", "troubleshooting_guide"),
-    ("こんにちは。今日は何曜日？", None),
-    ("請求の話もあります。何を相談するかまだ決めていません", None),
-)
+CATALOG = json.loads((Path(__file__).parent / "data" / "skills.json").read_text(encoding="utf-8"))
 
 
 def threshold(value):
@@ -37,16 +20,32 @@ def threshold(value):
     return number
 
 
-def request_answers(base_url, api_key, state, questions):
+def post_json(url, headers, body, retries=3):
+    """JSON を POST する。HTTP 429・5xx・接続エラー・タイムアウトは待ってから再試行する。"""
     request = Request(
-        f"{base_url.rstrip('/')}/v1/systemone",
-        data=json.dumps(
-            {"model": MODEL, "state": state, "questions": questions}, ensure_ascii=False
-        ).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers},
     )
-    with urlopen(request, timeout=30) as response:
-        return json.load(response)["answers"]
+    for attempt in range(retries + 1):
+        try:
+            with urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except HTTPError as error:
+            if attempt == retries or (error.code != 429 and error.code < 500):
+                raise
+        except (URLError, TimeoutError):
+            if attempt == retries:
+                raise
+        time.sleep(2**attempt)
+
+
+def request_answers(base_url, api_key, state, questions):
+    return post_json(
+        f"{base_url.rstrip('/')}/v1/systemone",
+        {"Authorization": f"Bearer {api_key}"},
+        {"model": MODEL, "state": state, "questions": questions},
+    )["answers"]
 
 
 def probability(value):
@@ -97,19 +96,110 @@ def select_skill(message, catalog, query, min_fit, min_gap):
         },
     )
     fit = {skill_id: probability(answers[skill_id]["noul"]) for skill_id in shortlist}
-    ranked = sorted(shortlist, key=fit.__getitem__, reverse=True)
+    return {"choice_only": first_choice, "recommended": decide(fit, min_fit, min_gap), "fit": fit}
+
+
+# TypeSafe のクックブック（Skill suggestion）のしきい値
+SHORTLIST = 3
+ACTION_THRESHOLD = 0.30
+NAMED_THRESHOLD = 0.50
+FITS_THRESHOLD = 0.30
+GATES = {
+    "acts_on_user_system": "利用者のアカウント、データ、設定に対する操作や確認を求めているか。",
+    "would_follow_documented_procedure": "サポート担当者が手順書や社内資料を参照して対応する依頼か。",
+    "prose_suffices": "一般的な知識の文章だけで、依頼に完全に答えられるか。",
+}
+
+
+def suggest_cookbook(message, catalog, query):
+    """クックブックの方式。スキルが要る依頼かを判定し、上位 3 件を再判定して 1 件まで提案する。"""
+    state = {"request": message, "recent_context": ""}
+    wide = query(
+        state,
+        {
+            "which": {
+                "type": "choice",
+                "instructions": "利用者の最新の依頼に対応するために読み込むべきスキルがあれば、どれか。",
+                "criteria": {skill_id: skill["summary"] for skill_id, skill in catalog.items()},
+            },
+            **{f"gate::{key}": {"type": "noul", "instructions": text} for key, text in GATES.items()},
+            "named": {
+                "type": "noul",
+                "instructions": "特定の機能、設定、書類、手続きを名指しして求めているか。",
+            },
+        },
+    )
+    gates = [probability(wide[f"gate::{key}"]["noul"]) for key in GATES]
+    gates[-1] = 1 - gates[-1]  # prose_suffices は反転する
+    action = sum(gates) / len(gates)
+    named = probability(wide["named"]["noul"])
+    result = {"recommended": None, "action": round(action, 4), "named": named, "fit": {}}
+    if action < ACTION_THRESHOLD and named < NAMED_THRESHOLD:
+        return result
+
+    ranking = wide["which"]["probabilities"]
+    shortlist = sorted(catalog, key=lambda skill_id: probability(ranking[skill_id]), reverse=True)[:SHORTLIST]
+    narrow = query(
+        state,
+        {
+            "which": {
+                "type": "choice",
+                "instructions": "これらのスキルのうち、利用者の最新の依頼に対して読み込むべきものはちょうど 1 つある。",
+                "criteria": {
+                    skill_id: f"{catalog[skill_id]['summary']} — {catalog[skill_id]['details']}"
+                    for skill_id in shortlist
+                },
+            },
+            **{
+                f"fits::{skill_id}": {
+                    "type": "noul",
+                    "instructions": (
+                        f"スキル {skill_id}（{catalog[skill_id]['details']}）は、"
+                        "依頼で求められている具体的な作業に対応できるか。"
+                    ),
+                }
+                for skill_id in shortlist
+            },
+        },
+    )
+    result["fit"] = {skill_id: probability(narrow[f"fits::{skill_id}"]["noul"]) for skill_id in shortlist}
+    winner = narrow["which"]["choice"]
+    if winner not in shortlist:
+        raise ValueError("候補にないスキルです")
+    # クックブックと同じく、しきい値は選ばれた候補ではなく fits の最大値で判定する
+    if max(result["fit"].values()) >= FITS_THRESHOLD:
+        result["recommended"] = winner
+    return result
+
+
+def suggest(logic, message, catalog, query, min_fit=0.70, min_gap=0.15):
+    """--logic で選んだ方式で提案する。"""
+    if logic == "cookbook":
+        return suggest_cookbook(message, catalog, query)
+    return select_skill(message, catalog, query, min_fit, min_gap)
+
+
+def decide(fit, min_fit, min_gap):
+    """適合確率が下限以上で、2 位との差も十分な候補だけを提案する。"""
+    if not fit:
+        return None
+    ranked = sorted(fit, key=fit.__getitem__, reverse=True)
     best = ranked[0]
     has_margin = len(ranked) == 1 or fit[best] - fit[ranked[1]] >= min_gap
-    recommended = best if fit[best] >= min_fit and has_margin else None
-    return {"choice_only": first_choice, "recommended": recommended, "fit": fit}
+    return best if fit[best] >= min_fit and has_margin else None
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--message", default=os.getenv("DECISION_MESSAGE") or SAMPLE_MESSAGE)
+    parser.add_argument(
+        "--logic",
+        choices=("two_stage", "cookbook"),
+        default=os.getenv("SKILL_LOGIC") or "two_stage",
+        help="two_stage: Choice ＋ Noul の 2 段方式、cookbook: TypeSafe のクックブック方式",
+    )
     parser.add_argument("--min-fit", type=threshold, default=os.getenv("JEV_MIN_FIT", "0.70"))
     parser.add_argument("--min-gap", type=threshold, default=os.getenv("JEV_MIN_GAP", "0.15"))
-    parser.add_argument("--evaluate", action="store_true", help="サンプル 4 件で 2 方式を比較する")
     args = parser.parse_args()
 
     api_key = os.getenv("TYPESAFE_API_KEY")
@@ -121,19 +211,7 @@ def main():
         return request_answers(base_url, api_key, state, questions)
 
     try:
-        if args.evaluate:
-            rows = []
-            for message, expected in CASES:
-                result = select_skill(message, CATALOG, query, args.min_fit, args.min_gap)
-                rows.append({"message": message, "expected": expected, **result})
-            result = {
-                "cases": rows,
-                "choice_only_correct": sum(row["choice_only"] == row["expected"] for row in rows),
-                "two_stage_correct": sum(row["recommended"] == row["expected"] for row in rows),
-                "total": len(rows),
-            }
-        else:
-            result = select_skill(args.message, CATALOG, query, args.min_fit, args.min_gap)
+        result = suggest(args.logic, args.message, CATALOG, query, args.min_fit, args.min_gap)
     except HTTPError as error:
         raise SystemExit(f"Jev API: HTTP {error.code}") from None
     except (URLError, TimeoutError):

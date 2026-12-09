@@ -1,0 +1,391 @@
+"""埋め込みによる Progressive disclosure、生成 LLM、Jev のスキル選択を日本語 150 件で比較する。
+
+--agent を付けると、TypeSafe のクックブックと同じく、Gemini のエージェントが読み込んだスキルで
+Jev の提案なし・あり・正解を与えた場合を比べる。"""
+
+import argparse
+import json
+import os
+import statistics
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from run import CATALOG, decide, post_json, request_answers, select_skill, suggest
+
+EMBED_MODEL = "gemini-embedding-2"
+LLM_MODEL = "gemini-3.5-flash"
+TOP_K = 5
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+ROOT = Path(__file__).parent
+CASES_PATH = ROOT / "data" / "cases.jsonl"
+RAW_PATH = ROOT / "results" / "raw.jsonl"
+AGENT_PATH = ROOT / "results" / "agent_{logic}.jsonl"
+
+# クックブックの Hermes のロスターを、業務 SaaS のサポート向けに置き換えたもの
+ROSTER = (
+    "あなたは業務 SaaS のサポートエージェント。\n"
+    "以下のスキルのいずれかが依頼に関係しうる場合は、回答する前に必ず skill_view(name) で読み込み、"
+    "その手順に従う。\n<available_skills>\n"
+    + "\n".join(f"{skill_id}: {skill['summary']}" for skill_id, skill in CATALOG.items())
+    + "\n</available_skills>\nどのスキルもタスクに関係しない場合に限り、スキルを読み込まずに進める。"
+)
+TOOLS = [
+    {
+        "functionDeclarations": [
+            {
+                "name": "skill_view",
+                "description": "スキルの手順書を読み込む。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string", "description": "スキル名"}},
+                    "required": ["name"],
+                },
+            },
+            {
+                "name": "web_search",
+                "description": "Web を検索する。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
+                },
+            },
+        ]
+    }
+]
+
+
+def skill_text(skill_id):
+    skill = CATALOG[skill_id]
+    return f"{skill['summary']}。{skill['details']}"
+
+
+def embed(api_key, texts, task_type):
+    data = post_json(
+        f"{GEMINI_URL}/{EMBED_MODEL}:batchEmbedContents",
+        {"x-goog-api-key": api_key},
+        {
+            "requests": [
+                {
+                    "model": f"models/{EMBED_MODEL}",
+                    "content": {"parts": [{"text": text}]},
+                    "taskType": task_type,
+                }
+                for text in texts
+            ]
+        },
+    )
+    vectors = []
+    for item in data["embeddings"]:
+        norm = sum(v * v for v in item["values"]) ** 0.5
+        vectors.append([v / norm for v in item["values"]])
+    return vectors
+
+
+def llm_choose(api_key, message, candidates):
+    """候補の説明だけを見せ、読み込むガイドを 1 件選ばせる。該当なしは None。"""
+    guides = "\n".join(f"- {skill_id}: {skill_text(skill_id)}" for skill_id in candidates)
+    prompt = (
+        "ユーザーの依頼に答えるために読み込むガイドを 1 つ選ぶ。"
+        "どのガイドも主な依頼に役立たない場合や、依頼が具体的でない場合は none を選ぶ。\n\n"
+        f"依頼: {message}\n\nガイド:\n{guides}"
+    )
+    data = post_json(
+        f"{GEMINI_URL}/{LLM_MODEL}:generateContent",
+        {"x-goog-api-key": api_key},
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "thinkingConfig": {"thinkingLevel": "low"},
+                "responseMimeType": "application/json",
+                "responseJsonSchema": {
+                    "type": "object",
+                    "properties": {"skill": {"type": "string", "enum": [*candidates, "none"]}},
+                    "required": ["skill"],
+                },
+            },
+        },
+    )
+    parts = data["candidates"][0]["content"]["parts"]
+    skill = json.loads(next(p["text"] for p in parts if "text" in p and not p.get("thought")))["skill"]
+    if skill != "none" and skill not in candidates:
+        raise ValueError("候補にないスキルです")
+    return None if skill == "none" else skill
+
+
+def suggestion_block(names):
+    """クックブックと同じく、Jev の提案をシステムプロンプトの末尾に付ける。"""
+    if names:
+        body = (
+            f"今回の依頼に関連するスキル: {', '.join(names)}。"
+            "ユーザーが実際に求めている内容に合わない場合は無視する。"
+        )
+    else:
+        body = "ロスター内に、この依頼に関連するスキルは見当たらない。"
+    return f"<skill_relevance>{body}</skill_relevance>"
+
+
+def agent_turn(api_key, message, names):
+    """エージェントの最初の 1 応答で skill_view に渡したスキル名を返す。names が None なら提案なし。"""
+    system = ROSTER if names is None else f"{ROSTER}\n{suggestion_block(names)}"
+    data = post_json(
+        f"{GEMINI_URL}/{LLM_MODEL}:generateContent",
+        {"x-goog-api-key": api_key},
+        {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": message}]}],
+            "tools": TOOLS,
+            "generationConfig": {"temperature": 0, "thinkingConfig": {"thinkingLevel": "low"}},
+        },
+    )
+    parts = data["candidates"][0].get("content", {}).get("parts", [])
+    return [
+        part["functionCall"].get("args", {}).get("name")
+        for part in parts
+        if part.get("functionCall", {}).get("name") == "skill_view"
+    ]
+
+
+def collect_agent(logic, workers):
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    typesafe_key = os.getenv("TYPESAFE_API_KEY")
+    if not gemini_key or not typesafe_key:
+        raise SystemExit("GEMINI_API_KEY と TYPESAFE_API_KEY を設定してください")
+    base_url = os.getenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
+    cases = [json.loads(line) for line in CASES_PATH.read_text(encoding="utf-8").splitlines()]
+
+    def query(state, questions):
+        return request_answers(base_url, typesafe_key, state, questions)
+
+    def run(case):
+        result, jev_ms = timed(suggest, logic, case["message"], CATALOG, query)
+        names = [result["recommended"]] if result["recommended"] else []
+        gold = [case["expected"]] if case["expected"] else []
+        return {
+            **case,
+            "suggestion": result,
+            "jev_ms": jev_ms,
+            "loaded": {
+                "baseline": agent_turn(gemini_key, case["message"], None),
+                "jev": agent_turn(gemini_key, case["message"], names),
+                "oracle": agent_turn(gemini_key, case["message"], gold),
+            },
+        }
+
+    with ThreadPoolExecutor(workers) as pool:
+        rows = list(pool.map(run, cases))
+    path = Path(str(AGENT_PATH).format(logic=logic))
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    return rows
+
+
+def report_agent(rows, logic):
+    positives = [row for row in rows if row["expected"] is not None]
+    negatives = [row for row in rows if row["expected"] is None]
+    print(f"Jev の方式: {logic}、エージェント: {LLM_MODEL}、全 {len(rows)} 件\n")
+    print(
+        f"| 構成 | 間違ったスキルを読み込んだ割合（候補あり {len(positives)} 件） "
+        f"| 不要なスキルを読み込んだ割合（候補なし {len(negatives)} 件） |"
+    )
+    print("| --- | ---: | ---: |")
+    table = []
+    for arm, name in (
+        ("baseline", f"{LLM_MODEL} 単独"),
+        ("jev", f"{LLM_MODEL} ＋ Jev の候補提案"),
+        ("oracle", f"{LLM_MODEL} ＋ 正解を提示（上限）"),
+    ):
+        wrong = sum(row["loaded"][arm][:1] != [row["expected"]] for row in positives) / len(positives)
+        needless = sum(bool(row["loaded"][arm]) for row in negatives) / len(negatives)
+        table.append([name, wrong, needless])
+    # 上限の「正解を提示」を除いて、列ごとの最良値と最良の構成に ★ を付ける
+    compared = table[:-1]
+    best = [min(row[i] for row in compared) for i in (1, 2)]
+    winner = min(compared, key=lambda row: row[1] + row[2])
+    for row in table:
+        cells = [star(f"{v:.1%}", row in compared and v == b) for v, b in zip(row[1:], best)]
+        print(f"| {star(row[0], row is winner)} | {' | '.join(cells)} |")
+    print(f"\nJev の提案にかかった時間 p50: {statistics.median(row['jev_ms'] for row in rows):,.0f} ms")
+
+
+def timed(function, *args):
+    start = time.perf_counter()
+    result = function(*args)
+    return result, (time.perf_counter() - start) * 1000
+
+
+def run_case(case, gemini_key, skill_vectors, query):
+    message = case["message"]
+    query_vector, embed_ms = timed(embed, gemini_key, [message], "RETRIEVAL_QUERY")
+    similarity = {
+        skill_id: sum(a * b for a, b in zip(query_vector[0], vector))
+        for skill_id, vector in skill_vectors.items()
+    }
+    top = sorted(similarity, key=similarity.get, reverse=True)[:TOP_K]
+
+    def jev(catalog):
+        call_ms = []
+
+        def timed_query(state, questions):
+            answers, ms = timed(query, state, questions)
+            call_ms.append(ms)
+            return answers
+
+        result = select_skill(message, catalog, timed_query, 0, 0)
+        return {"choice_only": result["choice_only"], "fit": result["fit"], "call_ms": call_ms}
+
+    pd_llm, pd_llm_ms = timed(llm_choose, gemini_key, message, top)
+    llm_all, llm_all_ms = timed(llm_choose, gemini_key, message, list(CATALOG))
+    return {
+        **case,
+        "top": [[skill_id, round(similarity[skill_id], 4)] for skill_id in top],
+        "pd_llm": pd_llm,
+        "llm_all": llm_all,
+        "jev_all": jev(CATALOG),
+        "pd_jev": jev({skill_id: CATALOG[skill_id] for skill_id in top}),
+        "ms": {"embed": embed_ms, "pd_llm": pd_llm_ms, "llm_all": llm_all_ms},
+    }
+
+
+def collect(workers):
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    typesafe_key = os.getenv("TYPESAFE_API_KEY")
+    if not gemini_key or not typesafe_key:
+        raise SystemExit("GEMINI_API_KEY と TYPESAFE_API_KEY を設定してください")
+    base_url = os.getenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
+    cases = [json.loads(line) for line in CASES_PATH.read_text(encoding="utf-8").splitlines()]
+    skill_ids = list(CATALOG)
+    skill_vectors = dict(
+        zip(skill_ids, embed(gemini_key, [skill_text(s) for s in skill_ids], "RETRIEVAL_DOCUMENT"))
+    )
+
+    def query(state, questions):
+        return request_answers(base_url, typesafe_key, state, questions)
+
+    with ThreadPoolExecutor(workers) as pool:
+        rows = list(pool.map(lambda case: run_case(case, gemini_key, skill_vectors, query), cases))
+    RAW_PATH.parent.mkdir(exist_ok=True)
+    RAW_PATH.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
+    )
+    return rows
+
+
+GRID_SIMILARITY = [round(0.30 + 0.01 * i, 2) for i in range(61)]
+GRID_JEV = [
+    (round(0.30 + 0.05 * i, 2), round(0.05 * j, 2)) for i in range(13) for j in range(7)
+]
+METHODS = (
+    # (表示名, 予測関数, しきい値の候補, 1 件あたりの遅延)
+    (
+        "埋め込みのみ",
+        lambda row, th: row["top"][0][0] if row["top"][0][1] >= th else None,
+        GRID_SIMILARITY,
+        lambda row: row["ms"]["embed"],
+    ),
+    (
+        "埋め込み → Gemini（PD）",
+        lambda row, _: row["pd_llm"],
+        [None],
+        lambda row: row["ms"]["embed"] + row["ms"]["pd_llm"],
+    ),
+    (
+        "Gemini（全件）",
+        lambda row, _: row["llm_all"],
+        [None],
+        lambda row: row["ms"]["llm_all"],
+    ),
+    (
+        "Jev の Choice のみ",
+        lambda row, _: row["jev_all"]["choice_only"],
+        [None],
+        lambda row: row["jev_all"]["call_ms"][0],
+    ),
+    (
+        "Jev の 2 段方式",
+        lambda row, th: decide(row["jev_all"]["fit"], *th),
+        GRID_JEV,
+        lambda row: sum(row["jev_all"]["call_ms"]),
+    ),
+    (
+        "埋め込み → Jev（PD）",
+        lambda row, th: decide(row["pd_jev"]["fit"], *th),
+        GRID_JEV,
+        lambda row: row["ms"]["embed"] + sum(row["pd_jev"]["call_ms"]),
+    ),
+)
+
+
+def star(text, is_best):
+    return f"{text} ★" if is_best else text
+
+
+def metrics(rows, predict, th):
+    predictions = [(row["expected"], predict(row, th)) for row in rows]
+    positives = [(e, p) for e, p in predictions if e is not None]
+    negatives = [p for e, p in predictions if e is None]
+    proposed = [(e, p) for e, p in predictions if p is not None]
+    return {
+        "accuracy": sum(e == p for e, p in predictions) / len(predictions),
+        "recall": sum(e == p for e, p in positives) / len(positives),
+        "wrong": sum(e != p for e, p in proposed) / len(proposed) if proposed else 0.0,
+        "unneeded": sum(p is not None for p in negatives) / len(negatives),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh", action="store_true", help="保存済みの結果を使わず API を呼び直す")
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--agent", action="store_true", help="エージェントの読み込みで比べる")
+    parser.add_argument(
+        "--logic",
+        choices=("two_stage", "cookbook"),
+        default=os.getenv("SKILL_LOGIC") or "two_stage",
+        help="--agent で使う Jev の方式",
+    )
+    args = parser.parse_args()
+
+    if args.agent:
+        path = Path(str(AGENT_PATH).format(logic=args.logic))
+        if path.exists() and not args.refresh:
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        else:
+            rows = collect_agent(args.logic, args.workers)
+        report_agent(rows, args.logic)
+        return
+
+    if RAW_PATH.exists() and not args.refresh:
+        rows = [json.loads(line) for line in RAW_PATH.read_text(encoding="utf-8").splitlines()]
+    else:
+        rows = collect(args.workers)
+    dev = [row for row in rows if row["split"] == "dev"]
+    test = [row for row in rows if row["split"] == "test"]
+
+    print(f"評価用 {len(test)} 件（しきい値は調整用 {len(dev)} 件で決定）\n")
+    print("| 方式 | しきい値 | 正解率 | 選択再現率 | 誤提案率 | 不要提案率 | 遅延 p50 |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: |")
+    table = []
+    for name, predict, grid, latency in METHODS:
+        th = max(grid, key=lambda value: metrics(dev, predict, value)["accuracy"])
+        m = metrics(test, predict, th)
+        label = "—" if th is None else (f"類似度 {th:.2f}" if isinstance(th, float) else f"fit {th[0]:.2f} / gap {th[1]:.2f}")
+        p50 = statistics.median(latency(row) for row in test)
+        table.append({"name": name, "label": label, **m, "p50": p50})
+    # 列ごとの最良値と、正解率が最も高く同率なら遅延が短い方式に ★ を付ける
+    best = {key: max(r[key] for r in table) for key in ("accuracy", "recall")}
+    best |= {key: min(r[key] for r in table) for key in ("wrong", "unneeded", "p50")}
+    winner = max(table, key=lambda r: (r["accuracy"], -r["p50"]))
+    for r in table:
+        cells = [star(f"{r[key]:.1%}", r[key] == best[key]) for key in ("accuracy", "recall", "wrong", "unneeded")]
+        cells.append(star(f"{r['p50']:,.0f} ms", r["p50"] == best["p50"]))
+        print(f"| {star(r['name'], r is winner)} | {r['label']} | {' | '.join(cells)} |")
+    positives = [row for row in test if row["expected"] is not None]
+    hit = sum(row["expected"] in [s for s, _ in row["top"]] for row in positives)
+    print(f"\n埋め込み上位 {TOP_K} 件に正解スキルが残った割合: {hit / len(positives):.1%}")
+
+
+if __name__ == "__main__":
+    main()
