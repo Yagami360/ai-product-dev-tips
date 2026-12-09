@@ -286,7 +286,7 @@ METHODS = (
         lambda row: row["ms"]["embed"],
     ),
     (
-        "埋め込み → Gemini（PD）",
+        "埋め込み → Gemini（Progressive disclosure）",
         lambda row, _: row["pd_llm"],
         [None],
         lambda row: row["ms"]["embed"] + row["ms"]["pd_llm"],
@@ -310,7 +310,7 @@ METHODS = (
         lambda row: sum(row["jev_all"]["call_ms"]),
     ),
     (
-        "埋め込み → Jev（PD）",
+        "埋め込み → Jev（Progressive disclosure）",
         lambda row, th: decide(row["pd_jev"]["fit"], *th),
         GRID_JEV,
         lambda row: row["ms"]["embed"] + sum(row["pd_jev"]["call_ms"]),
