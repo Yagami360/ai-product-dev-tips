@@ -255,7 +255,7 @@ ml_ops/120/
 
 | コマンド | 種類 | リソース名 | 範囲 | 削除 |
 | --- | --- | --- | --- | --- |
-| `deploy-gke` | API の有効化 | `serviceusage`・`artifactregistry`・`cloudresourcemanager`・`container`・`iam`・`iamcredentials`・`networkconnectivity`・`serviceusage`・`storage`・`logging`・`monitoring`・`cloudtrace`・`telemetry`（`*.googleapis.com`） | プロジェクト | 無効化しない |
+| `deploy-gke` | API の有効化 | `serviceusage`・`artifactregistry`・`cloudresourcemanager`・`container`・`iam`・`iamcredentials`・`networkconnectivity`・`storage`・`logging`・`monitoring`・`cloudtrace`・`telemetry`（`*.googleapis.com`） | プロジェクト | 無効化しない |
 | `deploy-gke` | Artifact Registry | `rd-thema-ate-images`（`asia-northeast1`） | プロジェクト共有 | `cleanup-gke ALL=1` |
 | `deploy-gke` | サービスアカウント | `rd-thema-ate-gke-node@<PROJECT_ID>.iam.gserviceaccount.com` | プロジェクト共有 | `cleanup-gke ALL=1` |
 | `deploy-gke` | サービスアカウント | `rd-thema-ate-snapshot-transfer@<PROJECT_ID>.iam.gserviceaccount.com` | プロジェクト共有 | `cleanup-gke ALL=1` |
@@ -273,7 +273,7 @@ ml_ops/120/
 | `deploy-gke` | k8s namespace | `ate-system`（Agent Substrate の制御プレーン）・`podcertificate-controller-system` | クラスタ | `cleanup-gke`（クラスタごと） |
 | `deploy-gke` | CRD | `workerpools.ate.dev`・`sandboxconfigs.ate.dev`・`csidriverconfigs.ate.dev` | クラスタ | `cleanup-gke`（クラスタごと） |
 | `deploy-gke` | StorageClass | `hyperdisk-balanced`（[`k8s/substrate/storageclass-hyperdisk.yaml`](k8s/substrate/storageclass-hyperdisk.yaml)） | クラスタ | `cleanup-gke`（クラスタごと） |
-| `deploy-gke` | 永続ディスク | Agent Substrate 同梱の PostgreSQL 用（Hyperdisk Balanced 500Gi、namespace `ate-system`） | クラスタ | `cleanup-gke`（クラスタごと） |
+| `deploy-gke` | 永続ディスク | Agent Substrate 同梱の PostgreSQL 用（Hyperdisk Balanced 500Gi、namespace `ate-system`） | クラスタ | `cleanup-gke`（先に PVC ごと削除） |
 | `deploy-api` | コンテナイメージ | `asia-northeast1-docker.pkg.dev/<PROJECT_ID>/rd-thema-ate-images/llm-server:v1` | プロジェクト共有 | `cleanup-gke ALL=1` |
 | `deploy-api` | Helm リリース | `llm-server`（namespace `llm-baseline`） | クラスタ | `cleanup-gke`（クラスタごと） |
 | `deploy-api` | Deployment | `llm-server`（namespace `llm-baseline`） | クラスタ | `cleanup-gke`（クラスタごと） |
