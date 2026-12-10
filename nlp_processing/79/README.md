@@ -75,7 +75,7 @@ flowchart TD
     make run LOGIC=cookbook MESSAGE='明日の東京の天気は？'
     ```
 
-1. 日本語の問い合わせ 150 件で、埋め込みモデル・生成 LLM・Jev の 6 方式を比較する。
+1. 日本語の問い合わせ 150 件で、埋め込みモデル・生成 LLM・Jev の 8 方式を比較する。Jev の提案を Gemini に添えて最終判断を任せる、クックブックと同じ構成も含む。
 
     ```bash
     make evaluate
@@ -136,13 +136,14 @@ flowchart TD
 
 ### 方式比較（難易度：低）
 
-[`data/cases.jsonl`](data/cases.jsonl) の架空の問い合わせ 150 件（ガイドごとに 4 件の計 120 件と、該当なし 30 件）で 6 方式を比較した。似たガイド同士の境界例（「データの書き出しを押すと画面が真っ白になる」は `data_export` ではなく `screen_error`）や、機能要望・雑談などの該当なしを含む。半数の 75 件でしきい値を決め、残り 75 件で評価した（2026-12-09 実測）。
+[`data/cases.jsonl`](data/cases.jsonl) の架空の問い合わせ 150 件（ガイドごとに 4 件の計 120 件と、該当なし 30 件）で 8 方式を比較した。似たガイド同士の境界例（「データの書き出しを押すと画面が真っ白になる」は `data_export` ではなく `screen_error`）や、機能要望・雑談などの該当なしを含む。半数の 75 件でしきい値を決め、残り 75 件で評価した（2026-12-09 実測）。
 
 | 方式 | 構成 |
 | --- | --- |
 | 埋め込みのみ | `gemini-embedding-2` で依頼とガイド説明の類似度を求め、最上位が類似度しきい値以上なら提案 |
 | 埋め込み → Gemini（Progressive disclosure） | 埋め込みの上位 5 件のガイド説明だけを `gemini-3.5-flash` に見せ、1 件または `none` を構造化出力で選ばせる |
 | Gemini（全件） | 30 件すべてのガイド説明を `gemini-3.5-flash` に見せて選ばせる |
+| Gemini（全件）＋ Jev の候補提案 | クックブックと同じく、Jev の提案（`LOGIC=two_stage` または `cookbook`）を `<skill_relevance>` でプロンプトに添え、最終判断は `gemini-3.5-flash` が行う。提案はエージェント評価と同じもの |
 | Jev の Choice のみ | 30 件を `choice` に渡し、先頭候補をそのまま採用 |
 | Jev の 2 段方式 | 30 件の `choice` 上位 3 件を `noul` で再判定し、しきい値で提案または見送り |
 | 埋め込み → Jev（Progressive disclosure） | 埋め込みの上位 5 件だけを Jev の 2 段方式に渡す |
@@ -152,6 +153,8 @@ flowchart TD
 | 埋め込みのみ | 類似度 0.63 | 90.7% | 90.0% | 3.6% | 6.7% | 142 ms |
 | 埋め込み → Gemini（Progressive disclosure） | — | 98.7% ★ | 98.3% ★ | 1.7% | 0.0% ★ | 746 ms |
 | Gemini（全件） | — | 98.7% ★ | 98.3% ★ | 1.7% | 0.0% ★ | 587 ms |
+| Gemini（全件）＋ Jev の候補提案（two_stage） | — | 98.7% ★ | 98.3% ★ | 1.7% | 0.0% ★ | 1,002 ms |
+| Gemini（全件）＋ Jev の候補提案（cookbook） | — | 98.7% ★ | 98.3% ★ | 1.7% | 0.0% ★ | 1,010 ms |
 | Jev の Choice のみ | — | 78.7% | 98.3% ★ | 21.3% | 100.0% | 105 ms ★ |
 | Jev の 2 段方式 ★ | fit 0.30 / gap 0.25 | 98.7% ★ | 98.3% ★ | 0.0% ★ | 0.0% ★ | 207 ms |
 | 埋め込み → Jev（Progressive disclosure） | fit 0.30 / gap 0.20 | 97.3% | 96.7% | 0.0% ★ | 0.0% ★ | 354 ms |
@@ -159,6 +162,7 @@ flowchart TD
 ★ は列ごとの最良値と、正解率が最も高く同率なら遅延が短い方式。正解率は「該当なし」を正しく見送った件数も含む。遅延は 4 並列で計測した 1 件あたりの中央値で、Progressive disclosure は埋め込みの呼び出しを含む。費用は計測していない。
 
 - 生成 LLM と Jev の 2 段方式の正解率は同じ 98.7%（75 件中 74 件）。誤ったのはどれも「解約後にデータは何日間保管されますか」（正解ラベルは `data_deletion`）で、`cancellation` の説明にも「解約後のデータの扱い」が含まれるため、ラベル自体が曖昧なケース。この件数では精度の優劣は判断できない。
+- クックブックと同じく Jev の提案を Gemini（全件）に添えても、結果は Gemini 単独と 1 件も変わらなかった。遅延は Jev の呼び出しの分だけ増えた。
 - 違いが大きいのは遅延で、Jev の 2 段方式は Gemini（全件）の約 3 分の 1 だった。Jev は誤ったガイドを 1 件も提案せず、迷う依頼は見送った。
 - 埋め込みのみでは、正解ガイドがある依頼の 10% を見送り、該当なしの 6.7% で関係のないガイドを提案した。類似度しきい値だけでは「話題が近い」と「依頼に答えられる」を区別しにくい。
 - Jev の `choice` のみは必ずどれかの候補を返すため、該当なしの依頼をすべて取りこぼした。該当なしは第 2 段の `noul` で扱う。
@@ -184,11 +188,18 @@ flowchart TD
 | 埋め込みのみ | 類似度 0.69 | 88.0% | 88.3% | 14.5% | 12.5% | 125 ms |
 | 埋め込み → Gemini（Progressive disclosure） | — | 89.0% | 98.3% | 15.7% | 25.0% | 883 ms |
 | Gemini（全件） ★ | — | 98.0% ★ | 100.0% ★ | 3.2% ★ | 5.0% ★ | 1,209 ms |
+| Gemini（全件）＋ Jev の候補提案（two_stage） | — | 95.0% | 100.0% ★ | 7.7% | 12.5% | 1,231 ms |
+| Gemini（全件）＋ Jev の候補提案（cookbook） | — | 95.0% | 96.7% | 7.9% | 7.5% | 1,299 ms |
 | Jev の Choice のみ | — | 59.0% | 98.3% | 41.0% | 100.0% | 112 ms ★ |
 | Jev の 2 段方式 | fit 0.50 / gap 0.10 | 85.0% | 96.7% | 19.4% | 32.5% | 218 ms |
 | 埋め込み → Jev（Progressive disclosure） | fit 0.55 / gap 0.00 | 86.0% | 96.7% | 18.3% | 30.0% | 345 ms |
 
 - 難易度高では、100 件すべての説明を見せた Gemini が最良（正解率 98.0%）だった。誤りは「API のレート制限は一般的に何のためにあるの？」など一般的な技術質問 2 件だけ。
+- クックブックと同じく Jev の提案を Gemini（全件）に添えると、正解率は 98.0% から 95.0% に下がった。Gemini 単独で正しかった判断を、提案が上書きした。
+  - `two_stage` の提案: 変化は悪化 3 件・改善 0 件。該当なしの「消費税の軽減税率とは何ですか」で `tax_rate_question`、「Chatwork に更新を通知したい」で `webhook_setup`、「名刺をスキャンして顧客を登録したい」で `customer_record` を提案し、Gemini が従った。
+  - `cookbook` の提案: 変化は悪化 4 件・改善 1 件。似たスキルの取り違え（「経理チームには請求画面だけ触れるようにしたい」で `role_permission` ではなく `custom_role`、「スプレッドシートの名簿をまとめて登録したい」で `data_import` ではなく `bulk_user_import`）と、一覧にない作業への提案（「Zoom の録画を自動で取り込みたい」で `zapier_integration` など）に従った。改善は「ISMS と SOC 2 の違いを教えて」で、Jev が「関連スキルなし」と伝え、Gemini 単独の `security_document` を取りやめた。
+  - 悪化した依頼の一部（`webhook_setup`、`customer_record`、`bulk_user_import`）は、提案されたスキルでも対応できなくはなく、ラベルの境界にある。
+  - クックブックで提案が効いたのは、単独の Claude Haiku 4.5 が 15.7% 誤る条件だった。今回の Gemini（全件）は単独で 3.2% しか誤らず、提案が直せる余地より、正しい判断を上書きする害の方が大きかった。
 - Jev の 2 段方式は 85.0% に下がった。誤りの多くは該当なしの依頼で、不要提案率は 32.5%。「消費税の軽減税率とは何ですか」で `tax_rate_question`、「会議室を予約したい」で `calendar_integration` など、話題の近いスキルを提案した。第 2 段の `noul` は「依頼に役立つか」を問うため、話題が近いと値が高くなる。
 - 調整用データで決めたしきい値より、既定値（`JEV_MIN_FIT=0.70`、`JEV_MIN_GAP=0.15`）の方が評価用データで良かった（正解率 89.0%、不要提案率 15.0%）。100 件の調整データでは、しきい値が調整用データに過適合しうる。
 - 埋め込みで上位 5 件に絞る Progressive disclosure は、100 スキルでも正解ガイドが 100% 残った。一方で Gemini に見せる候補を 5 件に絞ると、不要提案率が 5.0% から 25.0% に上がった。近い候補だけが並ぶと「該当なし」を選びにくくなる。
@@ -269,7 +280,7 @@ Terminal-Bench 2.1 では、Claude Sonnet 5.5 を使うエージェントを固�
 
 - [`run.py`](run.py) が実行エントリーポイント。`make run` の出力は JSON。
 - [`Makefile`](Makefile) で `make setup`、`make install`、`make run` を管理する。`make setup` は既存の `.env` を保持する。
-- [`evaluate.py`](evaluate.py) が 6 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。
+- [`evaluate.py`](evaluate.py) が 8 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。「Gemini（全件）＋ Jev の候補提案」の Jev の提案は、エージェント評価の保存結果（`results/agent_{logic}.jsonl`）があれば使い回す。
 - [`data/skills.json`](data/skills.json) がガイド 30 件、[`data/cases.jsonl`](data/cases.jsonl) が問い合わせ 150 件（`split` が `dev` はしきい値調整用、`test` は評価用）。難易度高は [`data/hard/skills.json`](data/hard/skills.json)（100 件、`category` 付き）と [`data/hard/cases.jsonl`](data/hard/cases.jsonl)（200 件）。
 - [`pyproject.toml`](pyproject.toml) と [`uv.lock`](uv.lock) で Python 環境を管理する。設定項目は [`.env.example`](.env.example) を参照。
 

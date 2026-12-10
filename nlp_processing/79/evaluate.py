@@ -97,8 +97,10 @@ def embed(api_key, texts, task_type):
     return vectors
 
 
-def llm_choose(api_key, message, candidates):
-    """候補の説明だけを見せ、読み込むガイドを 1 件選ばせる。該当なしは None。"""
+def llm_choose(api_key, message, candidates, advice=None):
+    """候補の説明だけを見せ、読み込むガイドを 1 件選ばせる。該当なしは None。
+
+    advice に Jev の提案（スキル名のリスト）を渡すと、クックブックと同じく提案を添えて最終判断は Gemini に任せる。"""
     # Gemini の構造化出力は enum の値が多すぎると HTTP 400 になるため、候補が多いときは文字列で受け取る
     skill_schema = {"type": "string"}
     if len(candidates) <= MAX_ENUM:
@@ -109,6 +111,8 @@ def llm_choose(api_key, message, candidates):
         "どのガイドも主な依頼に役立たない場合や、依頼が具体的でない場合は none を選ぶ。\n\n"
         f"依頼: {message}\n\nガイド:\n{guides}"
     )
+    if advice is not None:
+        prompt += "\n\n" + suggestion_block(advice)
     data = post_json(
         f"{GEMINI_URL}/{LLM_MODEL}:generateContent",
         {"x-goog-api-key": api_key},
@@ -290,6 +294,46 @@ def collect(workers):
     return rows
 
 
+ADVICE_LOGICS = ("two_stage", "cookbook")
+
+
+def fill_advice(rows, workers):
+    """Gemini（全件）に Jev の提案を添えた結果を rows に足す。提案はエージェント評価の保存結果があれば使い回す。"""
+    missing = [(row, logic) for row in rows for logic in ADVICE_LOGICS if f"llm_jev_{logic}" not in row]
+    if not missing:
+        return False
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    typesafe_key = os.getenv("TYPESAFE_API_KEY")
+    if not gemini_key or not typesafe_key:
+        raise SystemExit("GEMINI_API_KEY と TYPESAFE_API_KEY を設定してください")
+    base_url = os.getenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
+    saved = {}
+    for logic in ADVICE_LOGICS:
+        path = Path(str(AGENT_PATH).format(logic=logic))
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                saved[logic, row["message"]] = (row["suggestion"], row["jev_ms"])
+
+    def query(state, questions):
+        return request_answers(base_url, typesafe_key, state, questions)
+
+    def run(item):
+        row, logic = item
+        if (logic, row["message"]) in saved:
+            result, jev_ms = saved[logic, row["message"]]
+        else:
+            result, jev_ms = timed(suggest, logic, row["message"], CATALOG, query)
+        advice = [result["recommended"]] if result["recommended"] else []
+        choice, llm_ms = timed(llm_choose, gemini_key, row["message"], list(CATALOG), advice)
+        return row, logic, {"choice": choice, "advice": advice, "jev_ms": jev_ms, "llm_ms": llm_ms}
+
+    with ThreadPoolExecutor(workers) as pool:
+        for row, logic, result in pool.map(run, missing):
+            row[f"llm_jev_{logic}"] = result
+    return True
+
+
 GRID_SIMILARITY = [round(0.30 + 0.01 * i, 2) for i in range(61)]
 GRID_JEV = [
     (round(0.30 + 0.05 * i, 2), round(0.05 * j, 2)) for i in range(13) for j in range(7)
@@ -313,6 +357,15 @@ METHODS = (
         lambda row, _: row["llm_all"],
         [None],
         lambda row: row["ms"]["llm_all"],
+    ),
+    *(
+        (
+            f"Gemini（全件）＋ Jev の候補提案（{logic}）",
+            lambda row, _, key=f"llm_jev_{logic}": row[key]["choice"],
+            [None],
+            lambda row, key=f"llm_jev_{logic}": row[key]["jev_ms"] + row[key]["llm_ms"],
+        )
+        for logic in ADVICE_LOGICS
     ),
     (
         "Jev の Choice のみ",
@@ -385,6 +438,8 @@ def main():
         rows = [json.loads(line) for line in RAW_PATH.read_text(encoding="utf-8").splitlines()]
     else:
         rows = collect(args.workers)
+    if fill_advice(rows, args.workers):
+        RAW_PATH.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
     dev = [row for row in rows if row["split"] == "dev"]
     test = [row for row in rows if row["split"] == "test"]
 
