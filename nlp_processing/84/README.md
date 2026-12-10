@@ -136,13 +136,13 @@ flowchart TD
 
 実 API は `OPENAI_API_KEY` が未設定のため、まだ計測していない。模擬応答で、Jev 形式の質問（`noul`・`choice`）が Decisions API の配列形式（`predicate`・`choice`）に変換され、`two_stage` と `cookbook` の両方式で提案まで進むことを確認した。
 
-計測では、[GPT-6 Luna の Tip](../83/) と同じく、埋め込み・Gemini の応答とエージェント単独・正解提示の読み込みは [Jev の Tip](../79/) の保存結果を流用し、判断モデルに依存する部分だけを呼び直す予定。
+計測では、[Gemini Decision 1 の Tip](../83/) と同じく、埋め込み・Gemini の応答とエージェント単独・正解提示の読み込みは [Jev の Tip](../79/) の保存結果を流用し、判断モデルに依存する部分だけを呼び直す予定。
 
 ## 🛠️ 開発者向け情報
 
 - [`run.py`](run.py) が実行エントリーポイント。`make run` の出力は JSON。`request_answers` が、質問 ID をキーにした `noul`・`choice` の辞書を、Decisions API の配列形式（`predicate` と `choices`）に変換して送り、`name` で回答を元の形に戻す。`refusal` の回答はエラーにする。依頼文と候補の説明は JSON 文字列にして `input` に渡す。<!-- TODO: 要確認（choice の probabilities のキーが choices の value であること、質問名に使える文字） -->
 - [`Makefile`](Makefile) で `make setup`、`make install`、`make run` を管理する。`make setup` は既存の `.env` を保持する。
-- [`evaluate.py`](evaluate.py) が 8 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。「Gemini（全件）＋ Jev の候補提案」の GPT-6 Luna の提案は、エージェント評価の保存結果（`results/agent_{logic}.jsonl`）があれば使い回す。
+- [`evaluate.py`](evaluate.py) が 8 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。「Gemini（全件）＋ GPT-6 Luna の候補提案」の提案は、エージェント評価の保存結果（`results/agent_{logic}.jsonl`）があれば使い回す。
 - [`data/skills.json`](data/skills.json) がガイド 30 件、[`data/cases.jsonl`](data/cases.jsonl) が問い合わせ 150 件（`split` が `dev` はしきい値調整用、`test` は評価用）。難易度高は [`data/hard/skills.json`](data/hard/skills.json)（100 件、`category` 付き）と [`data/hard/cases.jsonl`](data/hard/cases.jsonl)（200 件）。
 - [`pyproject.toml`](pyproject.toml) と [`uv.lock`](uv.lock) で Python 環境を管理する。設定項目は [`.env.example`](.env.example) を参照。
 

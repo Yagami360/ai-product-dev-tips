@@ -217,7 +217,7 @@ flowchart TD
 
 - Gemini Decision 1 の 2 段方式の正解率は 95.0% で、Jev の 2 段方式（85.0%）を大きく上回った。誤り 5 件はすべて該当なしの依頼への提案で、不要提案率は 12.5%（Jev は 32.5%）。
 - 最良は Gemini（全件、`gemini-3.5-flash`）の 98.0% のまま。Gemini Decision 1 の 2 段方式は 3 ポイント低いが、遅延は約 4 分の 1。
-- Gemini（全件）に Gemini Decision 1 の提案を添えると、`gemini-2.5-flash` では 87.0% から `two_stage` 93.0%、`cookbook` 91.0% に上がった（Gemini Decision 1 の提案では 91.0%、89.0%）。`gemini-3.5-flash` では 98.0% から 97.0% に 1 件下がった（Gemini Decision 1 の提案では 95.0%）。
+- Gemini（全件）に Gemini Decision 1 の提案を添えると、`gemini-2.5-flash` では 87.0% から `two_stage` 93.0%、`cookbook` 91.0% に上がった（Jev の提案では 91.0%、89.0%）。`gemini-3.5-flash` では 98.0% から 97.0% に 1 件下がった（Jev の提案では 95.0%）。
 - しきい値は調整用データで fit 0.70 / gap 0.00 に決まった。
 
 ### エージェントのスキル読み込みでの比較
@@ -274,7 +274,7 @@ flowchart TD
 | `LOGIC=two_stage` | `gemini-2.5-flash-lite` ＋ 正解を提示（上限） | 21.7% | 5.0% |
 
 - `gemini-2.5-flash-lite` では、クックブック（Claude Haiku 4.5 で 15.7% → 7.9%）と同じく、提案で誤読み込みが半分以下になった（56.7% → 22.5〜23.3%）。正解を提示した上限 21.7% にほぼ届いた。
-- `gemini-2.5-flash` では、一般的な質問での不要な読み込みが 43.8% から 18.8〜22.5% に減り、誤読み込みも増えなかった。Gemini Decision 1 の提案では `cookbook` で 31.2% までしか減らず、誤読み込みが 1 件増えていた。
+- `gemini-2.5-flash` では、一般的な質問での不要な読み込みが 43.8% から 18.8〜22.5% に減り、誤読み込みも増えなかった。Jev の提案では `cookbook` で 31.2% までしか減らず、誤読み込みが 1 件増えていた。
 - `gemini-3.5-flash` では、`two_stage` の提案で不要な読み込みが 28.7% → 13.8% に減った。単独でほぼ誤らないモデルでも、該当なしの判定を補える。
 - エージェント単独の値は、同じ設定でも実行ごとに 1〜3 件の差がある。比較は同じ実行の中で行う。
 
@@ -282,7 +282,7 @@ flowchart TD
 
 - [`run.py`](run.py) が実行エントリーポイント。`make run` の出力は JSON。Gemini Decisions API の `input` は文字列で渡すため、依頼文と候補の説明は JSON 文字列にしている。質問 ID は `[A-Za-z0-9_-]` の 1〜64 文字に制限されるため、クックブックの `gate::…` と `fits::…` は `gate__…` と `fits__…` にした。
 - [`Makefile`](Makefile) で `make setup`、`make install`、`make run` を管理する。`make setup` は既存の `.env` を保持する。
-- [`evaluate.py`](evaluate.py) が 8 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。「Gemini（全件）＋ Jev の候補提案」の Gemini Decision 1 の提案は、エージェント評価の保存結果（`results/agent_{logic}.jsonl`）があれば使い回す。
+- [`evaluate.py`](evaluate.py) が 8 方式の比較と、`--agent` 指定時のエージェントの読み込みの比較。`make evaluate` は評価用データの集計を Markdown の表で出力し、API の応答を [`results/raw.jsonl`](results/raw.jsonl)（`DATASET=hard` は [`results/hard/raw.jsonl`](results/hard/raw.jsonl)）に保存する。「Gemini（全件）＋ Gemini Decision 1 の候補提案」の提案は、エージェント評価の保存結果（`results/agent_{logic}.jsonl`）があれば使い回す。
 - [`data/skills.json`](data/skills.json) がガイド 30 件、[`data/cases.jsonl`](data/cases.jsonl) が問い合わせ 150 件（`split` が `dev` はしきい値調整用、`test` は評価用）。難易度高は [`data/hard/skills.json`](data/hard/skills.json)（100 件、`category` 付き）と [`data/hard/cases.jsonl`](data/hard/cases.jsonl)（200 件）。
 - [`pyproject.toml`](pyproject.toml) と [`uv.lock`](uv.lock) で Python 環境を管理する。設定項目は [`.env.example`](.env.example) を参照。
 
