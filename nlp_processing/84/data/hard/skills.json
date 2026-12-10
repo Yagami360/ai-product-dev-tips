@@ -1,0 +1,502 @@
+{
+  "invoice_breakdown": {
+    "category": "請求・支払い",
+    "summary": "請求書・請求額の内訳の確認",
+    "details": "請求額の内訳、請求書の項目の意味、前月との請求額の違いを知りたい場合に使う。"
+  },
+  "payment_method_change": {
+    "category": "請求・支払い",
+    "summary": "支払い方法の変更",
+    "details": "クレジットカードの更新・変更、請求書払いや口座振替への切り替えを行いたい場合に使う。"
+  },
+  "refund_request": {
+    "category": "請求・支払い",
+    "summary": "返金・二重請求の対応",
+    "details": "誤って請求された、二重に引き落とされた、解約後に請求されたなどで返金を求める場合に使う。"
+  },
+  "receipt_issue": {
+    "category": "請求・支払い",
+    "summary": "領収書・適格請求書の発行",
+    "details": "経理処理のための領収書、インボイス制度の適格請求書、宛名の変更をしたい場合に使う。"
+  },
+  "payment_failure": {
+    "category": "請求・支払い",
+    "summary": "支払いエラー・決済失敗",
+    "details": "カード決済が失敗した、支払い期限を過ぎて督促が届いた、利用停止の予告が来た場合に使う。"
+  },
+  "billing_address_change": {
+    "category": "請求・支払い",
+    "summary": "請求先情報の変更",
+    "details": "請求書の送付先、請求担当者、請求先の会社名や住所を変更したい場合に使う。"
+  },
+  "invoice_delivery_setting": {
+    "category": "請求・支払い",
+    "summary": "請求書の受け取り方法",
+    "details": "請求書をメール、郵送、PDF ダウンロードのどれで受け取るか、送付先メールを設定したい場合に使う。"
+  },
+  "tax_rate_question": {
+    "category": "請求・支払い",
+    "summary": "消費税の計算",
+    "details": "請求額にかかる消費税の計算方法、税率、端数処理を確認したい場合に使う。"
+  },
+  "usage_based_billing": {
+    "category": "請求・支払い",
+    "summary": "従量課金の仕組み",
+    "details": "API 呼び出し数やストレージ超過など、使った量に応じて加算される料金の計算方法を知りたい場合に使う。"
+  },
+  "coupon_discount": {
+    "category": "請求・支払い",
+    "summary": "割引・クーポンの適用",
+    "details": "キャンペーンコードや紹介割引、ボリュームディスカウントを適用したい場合に使う。"
+  },
+  "plan_change": {
+    "category": "契約・プラン",
+    "summary": "料金プランの変更",
+    "details": "上位プランへのアップグレード、下位プランへのダウングレード、プラン間の機能差を確認したい場合に使う。"
+  },
+  "cancellation": {
+    "category": "契約・プラン",
+    "summary": "サービスの解約手続き",
+    "details": "契約を終了したい、解約の手順や解約後のデータの扱いを知りたい場合に使う。"
+  },
+  "contract_quote": {
+    "category": "契約・プラン",
+    "summary": "見積書・契約書の依頼",
+    "details": "導入や追加購入のための見積書、注文書、契約書、利用規約の写しを依頼したい場合に使う。"
+  },
+  "trial_extension": {
+    "category": "契約・プラン",
+    "summary": "無料トライアル",
+    "details": "無料トライアルの期間延長、トライアル終了後の扱い、トライアルから本契約への切り替えを知りたい場合に使う。"
+  },
+  "license_add": {
+    "category": "契約・プラン",
+    "summary": "ライセンス数の増減",
+    "details": "利用できるユーザー数のライセンスを途中で追加・削減したい場合に使う。"
+  },
+  "contract_renewal": {
+    "category": "契約・プラン",
+    "summary": "契約の更新",
+    "details": "年間契約の自動更新、更新日の確認、更新時の条件変更を知りたい場合に使う。"
+  },
+  "plan_pause": {
+    "category": "契約・プラン",
+    "summary": "利用の一時休止",
+    "details": "解約はせずに、閑散期などに一定期間だけ利用と請求を止めたい場合に使う。"
+  },
+  "reseller_contract": {
+    "category": "契約・プラン",
+    "summary": "販売代理店経由の契約",
+    "details": "販売代理店を通じて契約している場合の請求、契約変更、問い合わせ先を知りたい場合に使う。"
+  },
+  "login_trouble": {
+    "category": "アカウント・認証",
+    "summary": "ログインできない・パスワード再設定",
+    "details": "パスワードを忘れた、ログイン画面でエラーになる、アカウントがロックされた場合に使う。"
+  },
+  "mfa_setup": {
+    "category": "アカウント・認証",
+    "summary": "二段階認証の設定",
+    "details": "認証アプリやSMSによる二段階認証の有効化、機種変更に伴う認証の再設定を行う場合に使う。"
+  },
+  "sso_setup": {
+    "category": "アカウント・認証",
+    "summary": "シングルサインオン（SAML）の設定",
+    "details": "Microsoft Entra ID や Okta などの IdP と SAML で連携し、社内アカウントでログインさせたい場合に使う。"
+  },
+  "account_profile": {
+    "category": "アカウント・認証",
+    "summary": "登録メールアドレス・プロフィールの変更",
+    "details": "自分の登録メールアドレス、表示名、所属部署、プロフィール画像を変更したい場合に使う。"
+  },
+  "password_policy": {
+    "category": "アカウント・認証",
+    "summary": "パスワードポリシーの設定",
+    "details": "組織全体で、パスワードの文字数、有効期限、使い回し禁止などのルールを設定したい場合に使う。"
+  },
+  "session_timeout": {
+    "category": "アカウント・認証",
+    "summary": "自動ログアウトの設定",
+    "details": "一定時間操作しないとログアウトされるまでの時間を変更したい場合に使う。"
+  },
+  "ip_restriction": {
+    "category": "アカウント・認証",
+    "summary": "IP アドレス制限",
+    "details": "社内ネットワークや VPN など、特定の IP アドレスからのアクセスだけを許可したい場合に使う。"
+  },
+  "account_unlock_admin": {
+    "category": "アカウント・認証",
+    "summary": "管理者によるアカウント操作",
+    "details": "管理者がメンバーのロックを解除する、強制的にログアウトさせる、パスワードを初期化する場合に使う。"
+  },
+  "scim_provisioning": {
+    "category": "アカウント・認証",
+    "summary": "SCIM によるユーザー自動同期",
+    "details": "IdP で追加・削除したユーザーを、自動でワークスペースに反映させたい場合に使う。"
+  },
+  "email_verification": {
+    "category": "アカウント・認証",
+    "summary": "メールアドレスの確認手続き",
+    "details": "新規登録時の確認メールが届かない、確認リンクの有効期限が切れた場合に使う。"
+  },
+  "user_invite": {
+    "category": "メンバー・権限",
+    "summary": "メンバーの招待・削除",
+    "details": "新しいメンバーをワークスペースに招待する、退職者などのメンバーを削除する場合に使う。"
+  },
+  "role_permission": {
+    "category": "メンバー・権限",
+    "summary": "権限・ロールの設定",
+    "details": "メンバーごとに管理者・編集者・閲覧者などのロールを割り当て、操作できる範囲を制限したい場合に使う。"
+  },
+  "team_group": {
+    "category": "メンバー・権限",
+    "summary": "チーム・グループの管理",
+    "details": "メンバーを部署やプロジェクトごとのチームにまとめ、チーム単位で共有したい場合に使う。"
+  },
+  "guest_access": {
+    "category": "メンバー・権限",
+    "summary": "ゲスト共有",
+    "details": "メンバーとして招待せずに、社外の人へ特定のデータだけを閲覧用に共有したい場合に使う。"
+  },
+  "owner_transfer": {
+    "category": "メンバー・権限",
+    "summary": "オーナー権限の移管",
+    "details": "契約者や最上位の管理者（オーナー）を、異動や退職に伴い別の人に引き継ぎたい場合に使う。"
+  },
+  "custom_role": {
+    "category": "メンバー・権限",
+    "summary": "カスタムロールの作成",
+    "details": "既定のロールでは足りない場合に、操作ごとに権限を組み合わせた独自のロールを作りたい場合に使う。"
+  },
+  "bulk_user_import": {
+    "category": "メンバー・権限",
+    "summary": "メンバーの一括登録",
+    "details": "数十人以上のメンバーを CSV でまとめて登録したい場合に使う。"
+  },
+  "screen_error": {
+    "category": "不具合・性能",
+    "summary": "画面が表示されない・エラーが出る",
+    "details": "画面が真っ白になる、エラーメッセージが出る、ボタンを押しても反応しないなど機能が使えない場合に使う。"
+  },
+  "slow_performance": {
+    "category": "不具合・性能",
+    "summary": "動作が遅い",
+    "details": "ページの読み込みや検索、保存に時間がかかる、動作が重いと感じる場合に使う。"
+  },
+  "browser_support": {
+    "category": "不具合・性能",
+    "summary": "推奨ブラウザ・動作環境",
+    "details": "対応ブラウザや OS のバージョン、古いブラウザでの表示崩れについて確認したい場合に使う。"
+  },
+  "outage_status": {
+    "category": "不具合・性能",
+    "summary": "障害・メンテナンス情報",
+    "details": "サービス全体で障害が起きていないか、計画メンテナンスの予定を確認したい場合に使う。"
+  },
+  "data_missing": {
+    "category": "不具合・性能",
+    "summary": "データが見当たらない",
+    "details": "登録したはずのデータが一覧に出てこない、表示されなくなった場合に原因を調べるときに使う。"
+  },
+  "trash_restore": {
+    "category": "不具合・性能",
+    "summary": "ゴミ箱からの復元",
+    "details": "削除したデータやファイルをゴミ箱から元に戻したい場合に使う。"
+  },
+  "character_garbled": {
+    "category": "不具合・性能",
+    "summary": "文字化けの解消",
+    "details": "画面や書き出したファイルで日本語が文字化けする場合に、文字コードの設定を確認するときに使う。"
+  },
+  "search_not_found": {
+    "category": "不具合・性能",
+    "summary": "検索のコツ",
+    "details": "検索しても目的のデータが見つからない場合に、検索条件や絞り込みの使い方を確認するときに使う。"
+  },
+  "data_import": {
+    "category": "データ入出力",
+    "summary": "CSV・Excel データの取り込み",
+    "details": "既存の顧客リストや案件データなどを CSV や Excel ファイルから一括で取り込みたい場合に使う。"
+  },
+  "data_export": {
+    "category": "データ入出力",
+    "summary": "データの書き出し",
+    "details": "登録済みのデータを CSV や Excel ファイルとしてダウンロード・バックアップしたい場合に使う。"
+  },
+  "import_error": {
+    "category": "データ入出力",
+    "summary": "取り込みエラーの解消",
+    "details": "CSV の取り込みでエラー行が出る、必須項目の不足や形式の誤りを直したい場合に使う。"
+  },
+  "scheduled_export": {
+    "category": "データ入出力",
+    "summary": "定期的な自動書き出し",
+    "details": "毎日や毎週決まった時刻に、データを自動でファイルに書き出したい場合に使う。"
+  },
+  "data_migration": {
+    "category": "データ入出力",
+    "summary": "他社サービスからの移行",
+    "details": "他社ツールで管理していたデータを、項目の対応付けを含めて移行する手順を知りたい場合に使う。"
+  },
+  "bulk_edit": {
+    "category": "データ入出力",
+    "summary": "一括編集",
+    "details": "複数のレコードの担当者やステータスなどの項目を、まとめて変更したい場合に使う。"
+  },
+  "duplicate_merge": {
+    "category": "データ入出力",
+    "summary": "重複データの統合",
+    "details": "同じ取引先や担当者が重複して登録されている場合に、見つけて 1 件にまとめるときに使う。"
+  },
+  "usage_report": {
+    "category": "レポート・分析",
+    "summary": "利用状況レポートの作成",
+    "details": "メンバーごとのログイン回数や機能の利用状況を期間ごとに集計し、レポートとして出力したい場合に使う。"
+  },
+  "dashboard_custom": {
+    "category": "レポート・分析",
+    "summary": "ダッシュボードのカスタマイズ",
+    "details": "ホーム画面のダッシュボードに表示するグラフやウィジェットを追加・並べ替えしたい場合に使う。"
+  },
+  "custom_report": {
+    "category": "レポート・分析",
+    "summary": "業務データのカスタムレポート",
+    "details": "売上や案件などの業務データを条件で集計し、表やグラフにしたい場合に使う。"
+  },
+  "report_schedule": {
+    "category": "レポート・分析",
+    "summary": "レポートの定期配信",
+    "details": "作成したレポートを、決まった曜日や時刻に関係者へメールで自動配信したい場合に使う。"
+  },
+  "kpi_goal": {
+    "category": "レポート・分析",
+    "summary": "目標・KPI の設定",
+    "details": "チームや個人の目標値を設定し、達成状況を可視化したい場合に使う。"
+  },
+  "bi_connect": {
+    "category": "レポート・分析",
+    "summary": "BI ツールとの接続",
+    "details": "Tableau や Power BI などの BI ツールから、データに直接接続したい場合に使う。"
+  },
+  "notification_setting": {
+    "category": "通知・連携",
+    "summary": "メール通知の設定",
+    "details": "サービスから届くメール通知の種類や頻度を変更する、通知を止めたい場合に使う。"
+  },
+  "slack_integration": {
+    "category": "通知・連携",
+    "summary": "Slack 連携",
+    "details": "Slack のチャンネルに更新内容を投稿する、Slack から操作できるようにしたい場合に使う。"
+  },
+  "calendar_integration": {
+    "category": "通知・連携",
+    "summary": "カレンダー連携",
+    "details": "Google カレンダーや Outlook の予定と同期し、期日や打ち合わせを予定表に反映したい場合に使う。"
+  },
+  "webhook_setup": {
+    "category": "通知・連携",
+    "summary": "Webhook の設定",
+    "details": "データの登録や更新をきっかけに、外部の URL へイベントを自動送信したい場合に使う。"
+  },
+  "teams_integration": {
+    "category": "通知・連携",
+    "summary": "Microsoft Teams 連携",
+    "details": "Microsoft Teams のチャネルに更新内容を投稿する、Teams から操作できるようにしたい場合に使う。"
+  },
+  "email_integration": {
+    "category": "通知・連携",
+    "summary": "メール連携",
+    "details": "Gmail や Outlook で送受信したメールを、顧客の対応履歴に自動で取り込みたい場合に使う。"
+  },
+  "push_notification": {
+    "category": "通知・連携",
+    "summary": "スマートフォンのプッシュ通知",
+    "details": "スマートフォンアプリのプッシュ通知の受け取り可否や、通知の種類を設定したい場合に使う。"
+  },
+  "zapier_integration": {
+    "category": "通知・連携",
+    "summary": "ノーコード連携",
+    "details": "Zapier や Make などのノーコードツールを使って、他のサービスと自動連携したい場合に使う。"
+  },
+  "api_key_manage": {
+    "category": "API・開発者",
+    "summary": "API キーの発行・管理",
+    "details": "外部システムから API を呼び出すためのキーを発行・再発行・無効化したい場合に使う。"
+  },
+  "api_rate_limit": {
+    "category": "API・開発者",
+    "summary": "API の利用上限",
+    "details": "API のレート制限、1 日あたりの呼び出し上限、上限超過時のエラーについて知りたい場合に使う。"
+  },
+  "api_reference": {
+    "category": "API・開発者",
+    "summary": "API 仕様・SDK",
+    "details": "API のエンドポイント、リクエストとレスポンスの形式、SDK の使い方を調べたい場合に使う。"
+  },
+  "sandbox_environment": {
+    "category": "API・開発者",
+    "summary": "検証用のサンドボックス環境",
+    "details": "本番データに影響を与えずに、設定や連携を試せる検証用環境を使いたい場合に使う。"
+  },
+  "oauth_app": {
+    "category": "API・開発者",
+    "summary": "OAuth アプリの登録",
+    "details": "外部アプリから OAuth 認可でアクセスさせるために、クライアント ID を発行・登録したい場合に使う。"
+  },
+  "audit_log": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "操作ログの確認",
+    "details": "誰がいつどのデータを閲覧・変更・削除したかの履歴を確認・出力したい場合に使う。"
+  },
+  "data_deletion": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "データの保持期間と完全削除の依頼",
+    "details": "データの保持期間を確認したい、個人情報や全データの完全削除を依頼したい場合に使う。"
+  },
+  "security_document": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "セキュリティ資料・認証取得状況",
+    "details": "ISMS などの認証取得状況、セキュリティチェックシートへの回答、データの保管場所を確認したい場合に使う。"
+  },
+  "privacy_policy": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "個人情報の取り扱い",
+    "details": "個人情報の利用目的、委託先、プライバシーポリシーの内容を確認したい場合に使う。"
+  },
+  "data_encryption": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "データの暗号化",
+    "details": "通信や保存データの暗号化方式、暗号鍵の管理について確認したい場合に使う。"
+  },
+  "vulnerability_report": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "脆弱性の報告",
+    "details": "サービスのセキュリティ上の問題を見つけた場合の報告窓口と手順を知りたい場合に使う。"
+  },
+  "dpa_contract": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "データ処理契約（DPA）",
+    "details": "GDPR などに基づくデータ処理契約や、個人データの取り扱いに関する覚書を締結したい場合に使う。"
+  },
+  "access_alert": {
+    "category": "セキュリティ・コンプライアンス",
+    "summary": "不審なログインの検知",
+    "details": "普段と違う場所や端末からのログイン通知が来た、不正アクセスが疑われる場合に使う。"
+  },
+  "mobile_app": {
+    "category": "モバイル",
+    "summary": "スマートフォンアプリの利用",
+    "details": "iOS・Android アプリのインストール、スマートフォンでの操作方法やアプリ固有の不具合を確認したい場合に使う。"
+  },
+  "offline_mode": {
+    "category": "モバイル",
+    "summary": "オフライン利用",
+    "details": "電波の届かない場所でデータを入力し、通信が戻ってから同期したい場合に使う。"
+  },
+  "lost_device": {
+    "category": "モバイル",
+    "summary": "端末の紛失・MDM",
+    "details": "スマートフォンを紛失した場合のリモートログアウトや、MDM でのアプリ配布について知りたい場合に使う。"
+  },
+  "approval_workflow": {
+    "category": "ワークフロー",
+    "summary": "承認ワークフローの設定",
+    "details": "申請に対する承認者や承認の順番、差し戻しのルールを設定したい場合に使う。"
+  },
+  "automation_rule": {
+    "category": "ワークフロー",
+    "summary": "自動化ルール",
+    "details": "条件に応じて担当者の割り当てやステータスの変更を、自動で行うルールを作りたい場合に使う。"
+  },
+  "form_builder": {
+    "category": "ワークフロー",
+    "summary": "入力フォームの作成",
+    "details": "社外に公開する問い合わせフォームや、社内の申請フォームを作りたい場合に使う。"
+  },
+  "custom_field": {
+    "category": "ワークフロー",
+    "summary": "入力項目の追加",
+    "details": "ドロップダウンや日付など、独自の入力項目をデータに追加したい場合に使う。"
+  },
+  "template_manage": {
+    "category": "ワークフロー",
+    "summary": "テンプレートの管理",
+    "details": "案件や文書のひな形となるテンプレートを作成し、チームで共有したい場合に使う。"
+  },
+  "storage_quota": {
+    "category": "ストレージ・ファイル",
+    "summary": "ストレージ容量の確認と上限",
+    "details": "添付ファイルの容量上限に達した、残り容量を確認したい、容量を追加したい場合に使う。"
+  },
+  "file_preview": {
+    "category": "ストレージ・ファイル",
+    "summary": "ファイルのプレビュー",
+    "details": "添付した PDF や画像、Office ファイルが画面上でプレビューできない場合に使う。"
+  },
+  "file_share_link": {
+    "category": "ストレージ・ファイル",
+    "summary": "ファイルの共有リンク",
+    "details": "添付ファイルを URL で社外に共有したい、共有リンクの有効期限を設定したい場合に使う。"
+  },
+  "file_version": {
+    "category": "ストレージ・ファイル",
+    "summary": "ファイルの版管理",
+    "details": "同じファイルの過去の版を確認したい、以前の版に戻したい場合に使う。"
+  },
+  "customer_record": {
+    "category": "顧客・案件管理",
+    "summary": "顧客情報の登録・編集",
+    "details": "取引先や担当者の連絡先、住所などの情報を登録・編集したい場合に使う。"
+  },
+  "deal_pipeline": {
+    "category": "顧客・案件管理",
+    "summary": "商談パイプライン",
+    "details": "商談の進捗段階を管理し、受注見込みや金額の見通しを確認したい場合に使う。"
+  },
+  "task_reminder": {
+    "category": "顧客・案件管理",
+    "summary": "タスクと期限のリマインド",
+    "details": "自分や担当者のタスクの期限が近づいたときに、リマインドを受け取りたい場合に使う。"
+  },
+  "activity_history": {
+    "category": "顧客・案件管理",
+    "summary": "対応履歴の記録",
+    "details": "顧客との電話や訪問、打ち合わせの内容を履歴として残したい場合に使う。"
+  },
+  "org_settings": {
+    "category": "管理者設定",
+    "summary": "組織の基本設定",
+    "details": "会社名、ロゴ、タイムゾーン、通貨など、組織全体の基本情報を設定したい場合に使う。"
+  },
+  "language_setting": {
+    "category": "管理者設定",
+    "summary": "表示言語の切り替え",
+    "details": "自分の画面の表示言語を英語など他の言語に切り替えたい場合に使う。"
+  },
+  "holiday_calendar": {
+    "category": "管理者設定",
+    "summary": "営業日・休日の設定",
+    "details": "期限の計算に使う営業日や、会社独自の休日を設定したい場合に使う。"
+  },
+  "domain_verification": {
+    "category": "管理者設定",
+    "summary": "独自ドメインの確認",
+    "details": "会社のメールドメインの所有を確認し、同じドメインの社員だけが参加できるようにしたい場合に使う。"
+  },
+  "print_pdf": {
+    "category": "管理者設定",
+    "summary": "印刷・PDF 保存",
+    "details": "画面に表示しているデータや帳票を、印刷したり PDF として保存したりしたい場合に使う。"
+  },
+  "keyboard_shortcut": {
+    "category": "管理者設定",
+    "summary": "ショートカットキー",
+    "details": "キーボードのショートカットで、画面の移動や保存などの操作を素早く行いたい場合に使う。"
+  },
+  "accessibility": {
+    "category": "管理者設定",
+    "summary": "文字サイズ・配色の調整",
+    "details": "画面の文字サイズや配色、ハイコントラスト表示など、見やすさを調整したい場合に使う。"
+  }
+}

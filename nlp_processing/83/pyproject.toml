@@ -1,0 +1,9 @@
+[project]
+name = "gemini-decision-skill-selection-example"
+version = "0.1.0"
+description = "Gemini Decision 1 の 2 段方式でエージェントのスキルを選ぶ"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false

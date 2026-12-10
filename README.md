@@ -1003,7 +1003,9 @@ AIプロダクト開発のための Tips 集。<br>
     - [OpenAI の Decisions API を使用して分類・選択・採点を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/81)
     - [AWS 上の Databricks Unity Gateway から TypeSafe AI の Jev を使用する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/82)
     - [日本語対応の Jev モデル（saihai）をローカルで動かして、型付き判断を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/78)
-    - [Jev を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/79)
+    - [TypeSafe AI での Jev を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/79)
+    - [Google の Gemini Decision 1 を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/83)
+    - [[In-progress] OpenAI の Decisions API（GPT-6 Luna）を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/84)
 
 - Computer Use
     - [Claude の Computer Use を使用してコンピューター上の操作を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/74)
