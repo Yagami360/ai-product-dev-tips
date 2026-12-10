@@ -14,14 +14,15 @@ from pathlib import Path
 from run import DATA_DIRS, decide, load_catalog, post_json, request_answers, select_skill, suggest
 
 EMBED_MODEL = "gemini-embedding-2"
-LLM_MODEL = "gemini-3.5-flash"
+DEFAULT_LLM_MODEL = "gemini-3.5-flash"
+LLM_MODEL = DEFAULT_LLM_MODEL  # --model で変更
 TOP_K = 5
 MAX_ENUM = 30
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 ROOT = Path(__file__).parent
 RESULT_DIRS = {"easy": ROOT / "results", "hard": ROOT / "results" / "hard"}
 # use_dataset() で設定する
-CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, ROSTER, TOOLS = {}, None, None, None, "", []
+CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, BASE_RAW_PATH, BASE_AGENT_PATH, ROSTER, TOOLS = {}, None, None, None, None, None, "", []
 
 
 def tool(name, description, properties, required=()):
@@ -59,12 +60,16 @@ def build_roster(catalog):
     )
 
 
-def use_dataset(dataset):
-    global CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, ROSTER, TOOLS
+def use_dataset(dataset, model):
+    """既定以外の Gemini モデルの結果は results/<モデル名>/ に保存する。埋め込みと Jev の結果は既定モデルの保存結果を使い回す。"""
+    global CATALOG, CASES_PATH, RAW_PATH, AGENT_PATH, BASE_RAW_PATH, BASE_AGENT_PATH, ROSTER, TOOLS, LLM_MODEL
+    LLM_MODEL = model
     CATALOG = load_catalog(dataset)
     CASES_PATH = DATA_DIRS[dataset] / "cases.jsonl"
-    RAW_PATH = RESULT_DIRS[dataset] / "raw.jsonl"
-    AGENT_PATH = RESULT_DIRS[dataset] / "agent_{logic}.jsonl"
+    base = RESULT_DIRS[dataset]
+    out = base if model == DEFAULT_LLM_MODEL else base / model
+    BASE_RAW_PATH, BASE_AGENT_PATH = base / "raw.jsonl", base / "agent_{logic}.jsonl"
+    RAW_PATH, AGENT_PATH = out / "raw.jsonl", out / "agent_{logic}.jsonl"
     ROSTER = build_roster(CATALOG)
     declarations = [SKILL_VIEW, WEB_SEARCH] + (HARD_TOOLS if dataset == "hard" else [])
     TOOLS = [{"functionDeclarations": declarations}]
@@ -97,6 +102,11 @@ def embed(api_key, texts, task_type):
     return vectors
 
 
+def thinking():
+    # gemini-2.5-flash-lite は thinkingLevel を受け付けない（既定で思考なし）
+    return {} if LLM_MODEL.startswith("gemini-2.5-flash-lite") else {"thinkingConfig": {"thinkingLevel": "low"}}
+
+
 def llm_choose(api_key, message, candidates, advice=None):
     """候補の説明だけを見せ、読み込むガイドを 1 件選ばせる。該当なしは None。
 
@@ -120,7 +130,7 @@ def llm_choose(api_key, message, candidates, advice=None):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0,
-                "thinkingConfig": {"thinkingLevel": "low"},
+                **thinking(),
                 "responseMimeType": "application/json",
                 "responseJsonSchema": {
                     "type": "object",
@@ -158,7 +168,7 @@ def agent_turn(api_key, message, names):
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": message}]}],
             "tools": TOOLS,
-            "generationConfig": {"temperature": 0, "thinkingConfig": {"thinkingLevel": "low"}},
+            "generationConfig": {"temperature": 0, **thinking()},
         },
     )
     parts = data["candidates"][0].get("content", {}).get("parts", [])
@@ -167,6 +177,15 @@ def agent_turn(api_key, message, names):
         for part in parts
         if part.get("functionCall", {}).get("name") == "skill_view"
     ]
+
+
+def load_suggestions(logic):
+    """既定モデルのエージェント評価で保存した Jev の提案を、依頼文をキーに返す。"""
+    path = Path(str(BASE_AGENT_PATH).format(logic=logic))
+    if not path.exists():
+        return {}
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return {row["message"]: (row["suggestion"], row["jev_ms"]) for row in rows}
 
 
 def collect_agent(logic, workers):
@@ -180,8 +199,13 @@ def collect_agent(logic, workers):
     def query(state, questions):
         return request_answers(base_url, typesafe_key, state, questions)
 
+    saved = load_suggestions(logic)
+
     def run(case):
-        result, jev_ms = timed(suggest, logic, case["message"], CATALOG, query)
+        if case["message"] in saved:
+            result, jev_ms = saved[case["message"]]
+        else:
+            result, jev_ms = timed(suggest, logic, case["message"], CATALOG, query)
         names = [result["recommended"]] if result["recommended"] else []
         gold = [case["expected"]] if case["expected"] else []
         return {
@@ -270,6 +294,25 @@ def run_case(case, gemini_key, skill_vectors, query):
     }
 
 
+def collect_llm_only(workers):
+    """既定モデルの保存結果から、Gemini を使う方式だけをこのモデルで呼び直す。"""
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    if not gemini_key:
+        raise SystemExit("GEMINI_API_KEY を設定してください")
+    if not BASE_RAW_PATH.exists():
+        raise SystemExit(f"先に既定モデル（{DEFAULT_LLM_MODEL}）で make evaluate を実行してください")
+    rows = [json.loads(line) for line in BASE_RAW_PATH.read_text(encoding="utf-8").splitlines()]
+
+    def run(row):
+        pd_llm, pd_llm_ms = timed(llm_choose, gemini_key, row["message"], [s for s, _ in row["top"]])
+        llm_all, llm_all_ms = timed(llm_choose, gemini_key, row["message"], list(CATALOG))
+        row = {k: v for k, v in row.items() if not k.startswith("llm_jev_")}
+        return {**row, "pd_llm": pd_llm, "llm_all": llm_all, "ms": {**row["ms"], "pd_llm": pd_llm_ms, "llm_all": llm_all_ms}}
+
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(run, rows))
+
+
 def collect(workers):
     gemini_key = os.getenv("GEMINI_API_KEY")
     typesafe_key = os.getenv("TYPESAFE_API_KEY")
@@ -307,13 +350,7 @@ def fill_advice(rows, workers):
     if not gemini_key or not typesafe_key:
         raise SystemExit("GEMINI_API_KEY と TYPESAFE_API_KEY を設定してください")
     base_url = os.getenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
-    saved = {}
-    for logic in ADVICE_LOGICS:
-        path = Path(str(AGENT_PATH).format(logic=logic))
-        if path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                row = json.loads(line)
-                saved[logic, row["message"]] = (row["suggestion"], row["jev_ms"])
+    saved = {(logic, message): v for logic in ADVICE_LOGICS for message, v in load_suggestions(logic).items()}
 
     def query(state, questions):
         return request_answers(base_url, typesafe_key, state, questions)
@@ -422,8 +459,13 @@ def main():
         default=os.getenv("SKILL_DATASET") or "easy",
         help="easy: 30 スキル・150 件、hard: 100 スキル・200 件（クックブック相当の難易度）",
     )
+    parser.add_argument(
+        "--model",
+        default=os.getenv("GEMINI_MODEL") or DEFAULT_LLM_MODEL,
+        help="Gemini を使う方式とエージェントのモデル",
+    )
     args = parser.parse_args()
-    use_dataset(args.dataset)
+    use_dataset(args.dataset, args.model)
 
     if args.agent:
         path = Path(str(AGENT_PATH).format(logic=args.logic))
@@ -437,8 +479,9 @@ def main():
     if RAW_PATH.exists() and not args.refresh:
         rows = [json.loads(line) for line in RAW_PATH.read_text(encoding="utf-8").splitlines()]
     else:
-        rows = collect(args.workers)
+        rows = collect(args.workers) if LLM_MODEL == DEFAULT_LLM_MODEL else collect_llm_only(args.workers)
     if fill_advice(rows, args.workers):
+        RAW_PATH.parent.mkdir(parents=True, exist_ok=True)
         RAW_PATH.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
     dev = [row for row in rows if row["split"] == "dev"]
     test = [row for row in rows if row["split"] == "test"]

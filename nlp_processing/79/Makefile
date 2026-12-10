@@ -4,6 +4,8 @@ export SKILL_LOGIC := $(value LOGIC)
 unexport LOGIC
 export SKILL_DATASET := $(value DATASET)
 unexport DATASET
+export GEMINI_MODEL := $(value MODEL)
+unexport MODEL
 
 .PHONY: help setup install run evaluate evaluate-agent
 
