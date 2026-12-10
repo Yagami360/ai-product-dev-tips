@@ -1,4 +1,4 @@
-# Google の Gemini Decision 1 を AI エージェントのスキル選択に組み込み、日本語データで評価する
+# Google の Jev（Gemini Decision 1）を使用し、AI Agent のスキル選択の精度や処理時間を向上させる
 
 [Jev の Tip](../79/) と同じスキル選択を、Google の判断専用モデル **Gemini Decision 1**（Gemini Decisions API）で行う。業務 SaaS のサポートを想定したガイドを候補にし、該当ガイドがあるときだけエージェントに提案する。評価データは 30 スキル・150 件の難易度低と、TypeSafe のクックブック相当に難しくした 100 スキル・200 件の難易度高の 2 種類で、Jev の Tip と同じもの。判断モデル・埋め込みモデル・Gemini のすべてを `GEMINI_API_KEY` 1 つで呼び出せる。API の呼び出し方は [Gemini Decisions API の Tip](../80/) を参照。
 
@@ -17,6 +17,7 @@
     - [エージェントのスキル読み込みでの比較](#エージェントのスキル読み込みでの比較)
         - [難易度：低](#難易度低)
         - [難易度：高](#難易度高)
+    - [API コストの比較](#api-コストの比較)
 - [開発者向け情報](#-開発者向け情報)
 - [参考サイト](#-参考サイト)
 
@@ -138,7 +139,7 @@ flowchart TD
 
 ## 📊 実行結果
 
-評価データ・評価方法・エージェントの設定は [Jev の Tip](../79/) と同じ。判断モデルだけを Gemini Decision 1 に置き換えた。比較を揃えるため、埋め込み・Gemini（Progressive disclosure と全件）の応答と、エージェント単独・正解提示の読み込みは Jev の Tip の保存結果を流用し、判断モデルに依存する部分だけを呼び直した（2026-12-10 実測）。`ARGS=--refresh` を付けると、すべての API を呼び直す。
+評価データ・評価方法・エージェントの設定は [Jev の Tip](../79/) と同じ。判断モデルだけを Gemini Decision 1 に置き換えた。比較を揃えるため、埋め込み・Gemini（Progressive disclosure と全件）の応答と、エージェント単独・正解提示の読み込みは Jev の Tip の保存結果を流用し、判断モデルに依存する部分だけを呼び直した（2026-12-10 実測）。Gemini のモデル ID は API 側で自動的に振り替えられており、`gemini-3.5-flash` は `gemini-3.6-flash`、`gemini-2.5-flash` は `gemini-3.5-flash-lite` が処理した（2026-12-10 に応答の `modelVersion` で確認。`gemini-2.5-flash` の振り替えは 2026-12-01 から）。`gemini-2.5-flash-lite` は振り替えなし。表のモデル名は API に指定した ID で示す。`ARGS=--refresh` を付けると、すべての API を呼び直す。
 
 ### Jev との比較
 
@@ -278,6 +279,42 @@ flowchart TD
 - `gemini-3.5-flash` では、`two_stage` の提案で不要な読み込みが 28.7% → 13.8% に減った。単独でほぼ誤らないモデルでも、該当なしの判定を補える。
 - エージェント単独の値は、同じ設定でも実行ごとに 1〜3 件の差がある。比較は同じ実行の中で行う。
 
+### API コストの比較
+
+単価は 2026-12-10 時点の公式料金ページの Standard 料金（100 万トークンあたり）。
+
+| モデル | 入力 | 出力 |
+| --- | ---: | ---: |
+| `gemini-embedding-2` | 0.20 USD | — |
+| `gemini-3.6-flash`（`gemini-3.5-flash` の振り替え先） | 0.75 USD | 3.75 USD（思考トークンを含む） |
+| `gemini-3.5-flash-lite`（`gemini-2.5-flash` の振り替え先） | 0.30 USD | 2.50 USD（思考トークンを含む） |
+| TypeSafe Jev 1.14（`jev-1.14.0`） | 0.042 USD | 無料 |
+| Gemini Decision 1（`gemini-decision-1`） | 0.10 USD | 出力トークンなし |
+
+`gemini-3.6-flash` の単価は 2026-12-31 までの値で、2027-01-01 から入力 1.50 USD・出力 7.50 USD になる。Gemini の各モデルと Gemini Decision 1 には Google AI Studio の無料枠がある。
+
+評価用データの先頭 20 件で実際に API を呼び、応答の使用量（Gemini は `usageMetadata`、Jev と Gemini Decision 1 は `usage`）からトークン数の平均を求めた。トークン数は「入力 / 出力（思考を含む）」で、判断モデルは入力のみ。1,000 件あたり費用は、平均トークン数 × 単価で計算した。スキル説明の埋め込み（初回のみ）と、エージェント本体の LLM 呼び出しは含めない。★ は列ごとの最小。
+
+| 方式 | Gemini のモデル（実際の処理モデル） | トークン数（難易度低） | トークン数（難易度高） | 1,000 件あたり費用（難易度低） | 1,000 件あたり費用（難易度高） |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 埋め込みのみ | — | 11 | 16 | 0.002 USD ★ | 0.003 USD ★ |
+| 埋め込み → Gemini（Progressive disclosure） | `gemini-3.5-flash`（`gemini-3.6-flash`） | 241 / 10 | 237 / 11 | 0.220 USD | 0.222 USD |
+| 埋め込み → Gemini（Progressive disclosure） | `gemini-2.5-flash`（`gemini-3.5-flash-lite`） | 241 / 15 | 237 / 14 | 0.112 USD | 0.109 USD |
+| Gemini（全件） | `gemini-3.5-flash`（`gemini-3.6-flash`） | 1,109 / 20 | 3,415 / 87 | 0.907 USD | 2.888 USD |
+| Gemini（全件） | `gemini-2.5-flash`（`gemini-3.5-flash-lite`） | 1,109 / 13 | 3,415 / 37 | 0.365 USD | 1.117 USD |
+| Gemini（全件）＋ Gemini Decision 1 の候補提案（two_stage） | `gemini-3.5-flash`（`gemini-3.6-flash`） | 1,144 / 14 | 3,450 / 68 | 0.994 USD | 3.013 USD |
+| Gemini（全件）＋ Gemini Decision 1 の候補提案（two_stage） | `gemini-2.5-flash`（`gemini-3.5-flash-lite`） | 1,144 / 12 | 3,450 / 13 | 0.457 USD | 1.238 USD |
+| Gemini（全件）＋ Gemini Decision 1 の候補提案（cookbook） | `gemini-3.5-flash`（`gemini-3.6-flash`） | 1,144 / 14 | 3,450 / 68 | 1.030 USD | 3.046 USD |
+| Gemini（全件）＋ Gemini Decision 1 の候補提案（cookbook） | `gemini-2.5-flash`（`gemini-3.5-flash-lite`） | 1,144 / 12 | 3,450 / 13 | 0.493 USD | 1.271 USD |
+| Gemini Decision 1 の 2 段方式 | — | 837 | 1,705 | 0.084 USD | 0.171 USD |
+| 埋め込み → Gemini Decision 1（Progressive disclosure） | — | 507 | 512 | 0.053 USD | 0.054 USD |
+| Gemini Decision 1 の `cookbook` 方式（提案のみ） | — | 1,195 | 2,034 | 0.119 USD | 0.203 USD |
+
+- Gemini Decision 1 の 2 段方式は、難易度高で 1,000 件あたり 0.171 USD。Gemini（全件）の約 17 分の 1（`gemini-3.6-flash`、2.888 USD）、約 7 分の 1（`gemini-3.5-flash-lite`、1.117 USD）だった。候補が多いほど Gemini はプロンプトが長くなり、費用の差が広がる。
+- クックブックと同じく Gemini Decision 1 の提案を Gemini（全件）に添えると、難易度高では費用が 4〜14% 増える（0.12〜0.16 USD 増）。
+- [Jev の Tip](../79/) の 2 段方式（0.133 USD）より約 3 割高い。Gemini Decision 1 は同じ内容でトークン数が Jev の約半分だが、単価が約 2.4 倍のため。正解率は Gemini Decision 1 が 10 ポイント高い（95.0% と 85.0%）。
+- 埋め込みで 5 件に絞ってから Gemini Decision 1 に渡す Progressive disclosure は 0.054 USD で、正解率は 2 段方式と同じ 95.0%。精度と費用の釣り合いが最も良い。
+
 ## 🛠️ 開発者向け情報
 
 - [`run.py`](run.py) が実行エントリーポイント。`make run` の出力は JSON。Gemini Decisions API の `input` は文字列で渡すため、依頼文と候補の説明は JSON 文字列にしている。質問 ID は `[A-Za-z0-9_-]` の 1〜64 文字に制限されるため、クックブックの `gate::…` と `fits::…` は `gate__…` と `fits__…` にした。
@@ -295,3 +332,5 @@ flowchart TD
 - [Gemini API の Embeddings](https://aistudio.google.com/docs/embeddings)
 - [Gemini API の構造化出力](https://aistudio.google.com/docs/structured-output)
 - [Anthropic の Agent Skills（Progressive disclosure）](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+- [Gemini API の料金](https://aistudio.google.com/docs/pricing)
+- [TypeSafe AI のモデルと料金](https://docs.typesafe.ai/models)

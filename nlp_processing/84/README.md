@@ -1,4 +1,4 @@
-# OpenAI の Decisions API（GPT-6 Luna）を AI エージェントのスキル選択に組み込み、日本語データで評価する
+# OpenAI の Jev（GPT-6 Luna）を使用し、AI Agent のスキル選択の精度や処理時間を向上させる
 
 [Jev の Tip](../79/) と同じスキル選択を、OpenAI の **Decisions API** と判断モデル **GPT-6 Luna** で行う。業務 SaaS のサポートを想定したガイドを候補にし、該当ガイドがあるときだけエージェントに提案する。評価データは Jev の Tip と同じ 2 種類（30 スキル・150 件、100 スキル・200 件）。判断には `OPENAI_API_KEY`、評価の埋め込みモデルと Gemini には `GEMINI_API_KEY` を使う。API の呼び出し方は [OpenAI Decisions API の Tip](../81/) を参照。
 
@@ -11,6 +11,7 @@
     - [スキル選択を実装する](#スキル選択を実装する)
     - [日本語データで評価する](#日本語データで評価する)
 - [実行結果](#-実行結果)
+    - [API コストの比較](#api-コストの比較)
 - [開発者向け情報](#-開発者向け情報)
 - [参考サイト](#-参考サイト)
 
@@ -138,6 +139,12 @@ flowchart TD
 
 計測では、[Gemini Decision 1 の Tip](../83/) と同じく、埋め込み・Gemini の応答とエージェント単独・正解提示の読み込みは [Jev の Tip](../79/) の保存結果を流用し、判断モデルに依存する部分だけを呼び直す予定。
 
+### API コストの比較
+
+<!-- TODO: 実 API の usage からトークン数を測り、Gemini Decision 1 の Tip と同じ費用表を載せる -->
+
+GPT-6 Luna の単価は、2026-12-10 時点の OpenAI の公式料金ページで、100 万トークンあたり入力 0.10 USD（キャッシュ済み入力 0.01 USD）。Decisions API では出力トークンは課金されない。入力の単価は Gemini Decision 1 と同じで、TypeSafe Jev 1.14（0.042 USD）の約 2.4 倍。無料枠の記載はない。トークン数は実 API で未計測のため、1,000 件あたりの費用はまだ出していない。
+
 ## 🛠️ 開発者向け情報
 
 - [`run.py`](run.py) が実行エントリーポイント。`make run` の出力は JSON。`request_answers` が、質問 ID をキーにした `noul`・`choice` の辞書を、Decisions API の配列形式（`predicate` と `choices`）に変換して送り、`name` で回答を元の形に戻す。`refusal` の回答はエラーにする。依頼文と候補の説明は JSON 文字列にして `input` に渡す。<!-- TODO: 要確認（choice の probabilities のキーが choices の value であること、質問名に使える文字） -->
@@ -150,6 +157,7 @@ flowchart TD
 
 - [OpenAI の Decisions API ガイド](https://developers.openai.com/api/docs/guides/decisions)
 - [GPT-6 Luna のモデル仕様](https://developers.openai.com/api/docs/models/gpt-6-luna)
+- [OpenAI API の料金](https://developers.openai.com/api/docs/pricing)
 - [TypeSafe AI の Skill suggestion クックブック](https://docs.typesafe.ai/cookbooks/skill_suggestion)
 - [Gemini API の Embeddings](https://aistudio.google.com/docs/embeddings)
 - [Gemini API の構造化出力](https://aistudio.google.com/docs/structured-output)
