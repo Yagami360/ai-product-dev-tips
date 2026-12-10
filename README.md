@@ -1001,7 +1001,7 @@ AIプロダクト開発のための Tips 集。<br>
     - [TypeSafe AI の Jev API を使用して型付き判断を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/77)
     - [Google の Gemini Decisions API を使用して分類・選択・採点を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/80)
     - [OpenAI の Decisions API を使用して分類・選択・採点を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/81)
-    - [AWS 上の Databricks Unity Gateway から TypeSafe AI の Jev を使用する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/82)
+    - [[In-progress] AWS 上の Databricks Unity Gateway から TypeSafe AI の Jev を使用する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/82)
     - [日本語対応の Jev モデル（saihai）をローカルで動かして、型付き判断を行う](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/78)
     - [TypeSafe AI での Jev を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/79)
     - [Google の Gemini Decision 1 を AI エージェントのスキル選択に組み込み、日本語データで評価する](https://github.com/Yagami360/ai-product-dev-tips/tree/master/nlp_processing/83)
